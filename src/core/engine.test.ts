@@ -78,6 +78,17 @@ describe('verifyAiCandidates', () => {
     expect(out.map((f) => f.type)).toEqual(['ID_NUMBER', 'ADDRESS']);
   });
 
+  it('labels findings with the source it is given (cloud)', () => {
+    const out = verifyAiCandidates(
+      text,
+      [{ type: 'MEDICAL', text: 'diabetes' }],
+      [],
+      undefined,
+      'cloud_ai',
+    );
+    expect(out[0]?.source).toBe('cloud_ai');
+  });
+
   it('drops hallucinated items and unknown types', () => {
     const out = verifyAiCandidates(
       text,

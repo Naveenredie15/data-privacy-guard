@@ -5,6 +5,8 @@ import { safeRewrite } from '@/lib/ai/assist';
 import { detectContext } from '@/lib/ai/detect';
 import { errorMessage } from '@/lib/ai/status';
 import type { InferenceOrigin } from '@/lib/messaging';
+import { settingsItem } from '@/lib/storage';
+import { useStorageItem } from '../hooks';
 import { Card } from './Card';
 
 type Result = { masked: string; rewrite?: string; source?: InferenceOrigin; note?: string };
@@ -13,16 +15,25 @@ export function SafeRewrite() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [preferCloud, setPreferCloud] = useState(false);
+  const aiMode = useStorageItem(settingsItem).aiMode ?? 'on_device';
   const [result, setResult] = useState<Result | null>(null);
 
   const run = async () => {
     setBusy(true);
     setResult(null);
     try {
-      // 1. Detect on this device: rules, then Nano (ONLY_ON_DEVICE).
+      // 1. Detect: rules on this device, then the AI check where settings say.
       const rules = scanWithRules(text);
-      const ai = await detectContext(text);
-      const aiFindings = ai.ok ? verifyAiCandidates(text, ai.candidates, rules) : [];
+      const ai = await detectContext(text, aiMode);
+      const aiFindings = ai.ok
+        ? verifyAiCandidates(
+            text,
+            ai.candidates,
+            rules,
+            undefined,
+            ai.source === 'in_cloud' ? 'cloud_ai' : 'on_device_ai',
+          )
+        : [];
       // 2. Mask locally.
       const masked = applyReplacements(
         text,
@@ -30,7 +41,7 @@ export function SafeRewrite() {
       );
       setResult({
         masked,
-        note: ai.ok ? undefined : 'On-device AI is off, so only rules were used.',
+        note: ai.ok ? undefined : 'AI check is off, so only rules were used.',
       });
       // 3. Only the masked text may go to the hybrid model.
       const res = await safeRewrite(masked, preferCloud);

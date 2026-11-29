@@ -7,6 +7,8 @@ export type AiCheckState = 'on' | 'off' | 'scanning';
 export interface BadgeState {
   findings: readonly Finding[];
   aiCheck: AiCheckState;
+  /** Where the last AI check ran; shown in the status line. */
+  aiSource?: 'on_device_ai' | 'cloud_ai';
   aiReason?: string;
   note?: { kind: 'info' | 'error'; text: string; action?: { label: string; run: () => void } };
 }
@@ -20,7 +22,7 @@ export interface BadgeActions {
   explain(type: EntityType): void;
 }
 
-const SOURCE_LABEL = { rule: 'Rule', on_device_ai: 'On-device AI' } as const;
+const SOURCE_LABEL = { rule: 'Rule', on_device_ai: 'On-device AI', cloud_ai: 'Cloud AI' } as const;
 
 /**
  * The floating "N sensitive items" badge and its panel, isolated in a shadow
@@ -112,7 +114,7 @@ export class Badge {
     if (!visible) return;
     this.#position();
 
-    const onlyAi = findings.length > 0 && findings.every((f) => f.source === 'on_device_ai');
+    const onlyAi = findings.length > 0 && findings.every((f) => f.source !== 'rule');
     const pill = el('button', { class: `pill${onlyAi ? ' ai' : ''}`, type: 'button' });
     pill.setAttribute('aria-expanded', String(this.#open));
     pill.innerHTML = SHIELD_ICON;
@@ -136,7 +138,9 @@ export class Badge {
       'span',
       { class: `status${aiCheck === 'on' ? ' on' : ''}` },
       aiCheck === 'on'
-        ? 'AI check: on-device'
+        ? this.#state.aiSource === 'cloud_ai'
+          ? 'AI check: cloud'
+          : 'AI check: on-device'
         : aiCheck === 'scanning'
           ? 'AI check: scanning…'
           : 'AI check off — rules only',

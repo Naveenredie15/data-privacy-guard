@@ -19,6 +19,7 @@ Updated Nov 29, 2026, ~2:30pm IST. **Deadline: Nov 30, 2026, 2:00pm PST = Dec 1,
 | Explain risk, Mask+restore live, Safe rewrite (cloud), auto-unload | **All work** on chatgpt.com (checks 1–6 passed, Nov 29) |
 | Send hold (new) | Enter (Tier 1 only) or a send-button click is held until Nano has **finished** checking that exact text (no 3 s cutoff; waits for a running check instead of restarting). Nothing new → send replayed (clicks the site's send button). New items → not sent, panel opens. Check failed → not sent, "press send again to send with rules only". Nano not installed → no hold (badge already says rules only). e2e covers replay + no double send; **Nano paths not yet tried on real sites** (`src/content/guard.ts` send hold, `src/content/send-button.ts`) |
 | Cloud path (new) | Safe rewrite has "On-device first / Cloud first". Cloud first = `PREFER_IN_CLOUD` → `gemini-3.5-flash-lite` with App Check. **Cloud call never confirmed working yet** — label must read "cloud, masked text only" and ledger "Cloud calls" +1 |
+| AI check mode (new) | Side panel → On-device AI → "Where the AI check runs": On-device only (default) / Hybrid / Cloud. Badge says "AI check: cloud" + "Cloud AI" chips; ledger "Cloud AI checks" and the green "0 raw values" box turns blue once any cloud check ran. **Cloud detection never run against real Firebase yet** |
 | Fixes after live test | Lowercase PAN/GSTIN; new AI type `ID_NUMBER` (+ codes with digits labelled name/address are relabelled); badge groups repeats of one value (×N). **Not yet re-checked in Chrome** |
 | Tier 2 sites | Written, **not tested** |
 | Images | Not started (deferred) |
@@ -146,7 +147,7 @@ Use fake data only (samples in `tests/fixtures/samples.ts`; valid fake Aadhaar: 
 
 ## Decisions already made (don't reopen without reason)
 - Text only for v1; images deferred.
-- Detection never uses the cloud. Cloud only gets text that passes `assertMasked()` (`src/lib/ai/assist.ts`).
+- AI check mode (side panel): On-device only (default, fail-closed) / Hybrid / Cloud — user decision Nov 29. Rule-detected values never go to the cloud in any mode (`scrubRuleValues()` in `src/lib/ai/detect.ts`, `assertMasked()` in `src/lib/ai/assist.ts`).
 - Badge uses an open shadow root (the page already has that text); restored values use a closed root.
 - Nano runs in an offscreen document because the Prompt API isn't available in service workers.
 - Name stays "Data Privacy Guard" until a final name is picked.

@@ -1,6 +1,12 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
-import { type AiDetectResult, type LedgerUpdate, onMessage, sendMessage } from '@/lib/messaging';
+import {
+  type AiDetectResult,
+  type LedgerCounter,
+  type LedgerUpdate,
+  onMessage,
+  sendMessage,
+} from '@/lib/messaging';
 import { findTier1Site, hostnameOfPattern, TIER1_MATCHES } from '@/lib/sites';
 import { eventsItem, ledgerItem, MAX_EVENTS, type PrivacyEvent, settingsItem } from '@/lib/storage';
 
@@ -21,8 +27,12 @@ export default defineBackground(() => {
 
   onMessage('detectContext', async ({ data, sender }): Promise<AiDetectResult> => {
     if (!fromSelf(sender)) return { ok: false, reason: 'unknown sender' };
-    const result = await callOffscreen(() => sendMessage('offscreenDetect', data));
-    if (result.ok) await bumpLedger({ onDeviceScans: 1 });
+    const { aiMode = 'on_device' } = await settingsItem.getValue();
+    const result = await callOffscreen(() =>
+      sendMessage('offscreenDetect', { text: data.text, mode: aiMode }),
+    );
+    if (result.ok)
+      await bumpLedger(result.source === 'in_cloud' ? { cloudScans: 1 } : { onDeviceScans: 1 });
     return result;
   });
 
@@ -175,9 +185,7 @@ function serial<T>(task: () => Promise<T>): Promise<T> {
   return run;
 }
 
-function bumpLedger(
-  delta: Partial<Record<'onDeviceScans' | 'cloudCalls' | 'cloudCallsBlocked', number>>,
-) {
+function bumpLedger(delta: Partial<Record<LedgerCounter, number>>) {
   return serial(async () => {
     const l = await ledgerItem.getValue();
     await ledgerItem.setValue({
@@ -185,6 +193,7 @@ function bumpLedger(
       since: l.since || Date.now(),
       onDeviceScans: l.onDeviceScans + (delta.onDeviceScans ?? 0),
       cloudCalls: l.cloudCalls + (delta.cloudCalls ?? 0),
+      cloudScans: (l.cloudScans ?? 0) + (delta.cloudScans ?? 0),
       cloudCallsBlocked: l.cloudCallsBlocked + (delta.cloudCallsBlocked ?? 0),
     });
   });

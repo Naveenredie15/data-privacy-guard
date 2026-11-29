@@ -31,6 +31,7 @@ export const BADGE_CSS = `
 .chip { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 600; vertical-align: 1px; }
 .chip.rule { background: #ffe4e6; color: #9f1239; }
 .chip.on_device_ai { background: #fef3c7; color: #92400e; }
+.chip.cloud_ai { background: #e0f2fe; color: #075985; }
 .meta { grid-column: 1; color: #64748b; font-size: 12px; }
 .preview { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.5px; }
 .actions { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 4px; align-items: center; }

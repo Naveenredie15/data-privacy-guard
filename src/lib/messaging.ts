@@ -1,7 +1,7 @@
 import { defineExtensionMessaging } from '@webext-core/messaging';
 import type { AiCandidate } from '@/core/engine';
 import type { EntityType } from '@/core/types';
-import type { PrivacyEventAction } from './storage';
+import type { AiMode, PrivacyEventAction } from './storage';
 
 /** Where a model call ran. Mirrors Firebase's `InferenceSource` values. */
 export type InferenceOrigin = 'on_device' | 'in_cloud';
@@ -23,7 +23,7 @@ export interface ModelMemory {
 }
 
 export type AiDetectResult =
-  | { ok: true; candidates: AiCandidate[] }
+  | { ok: true; candidates: AiCandidate[]; source: InferenceOrigin }
   /** `notSetUp`: Nano isn't installed/configured at all (vs. a failed run). */
   | { ok: false; reason: string; notSetUp?: boolean };
 
@@ -39,10 +39,10 @@ export interface LedgerUpdate {
  * device (content script → background → offscreen). It is never persisted.
  */
 interface ProtocolMap {
-  /** Content script → background: run on-device context detection. */
+  /** Content script → background: run context detection (where depends on settings.aiMode). */
   detectContext(data: { text: string }): AiDetectResult;
   /** Background → offscreen document: actually call the on-device model. */
-  offscreenDetect(data: { text: string }): AiDetectResult;
+  offscreenDetect(data: { text: string; mode: AiMode }): AiDetectResult;
   /** Any → background: on-device AI status. */
   getAiStatus(): AiStatus;
   offscreenStatus(): AiStatus;
@@ -61,7 +61,7 @@ interface ProtocolMap {
   offscreenExplain(data: { type: EntityType }): ExplainResult;
 }
 
-export type LedgerCounter = 'onDeviceScans' | 'cloudCalls' | 'cloudCallsBlocked';
+export type LedgerCounter = 'onDeviceScans' | 'cloudScans' | 'cloudCalls' | 'cloudCallsBlocked';
 
 export type ExplainResult =
   | { ok: true; text: string; source: InferenceOrigin }

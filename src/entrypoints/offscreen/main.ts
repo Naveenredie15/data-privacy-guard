@@ -10,7 +10,7 @@ import { detectContext } from '@/lib/ai/detect';
 import { errorMessage, readAiStatus } from '@/lib/ai/status';
 import { onMessage } from '@/lib/messaging';
 
-onMessage('offscreenDetect', ({ data }) => detectContext(data.text));
+onMessage('offscreenDetect', ({ data }) => detectContext(data.text, data.mode));
 
 onMessage('offscreenStatus', () => readAiStatus());
 

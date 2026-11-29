@@ -2,7 +2,7 @@
 
 On-device privacy guard for AI chats. A Chrome extension that warns you **before** you share IDs, financial details, secrets or personal context with a chatbot, masks them in one click, and shows the real values back to you in the reply — while the chatbot only ever sees placeholders.
 
-**Raw values never leave your device.** Detection runs locally (rules + Gemini Nano). The cloud is used only for text that is already masked, and the code refuses to send anything else.
+**IDs, card numbers and secrets never leave your device.** Rules catch them locally, always. The AI check for names, health details and similar runs on Gemini Nano by default (on-device only); you can switch it to **Hybrid** (Nano, else cloud) or **Cloud** (saves memory). Cloud checks get your text with every rule-detected value already replaced, and the code refuses the call otherwise.
 
 Built with [Firebase AI Logic hybrid inference](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started) for #BuildHybridAI 2026.
 
@@ -36,7 +36,9 @@ Built with [Firebase AI Logic hybrid inference](https://firebase.google.com/docs
 
 | Task | Sees | Firebase mode | Cloud fallback |
 |---|---|---|---|
-| Context detection | Raw text | `ONLY_ON_DEVICE` | **Never** — if Nano is missing, it fails closed to rules only |
+| Context detection — On-device only (default) | Text with rule values replaced | `ONLY_ON_DEVICE` | **Never** — if Nano is missing, it fails closed to rules only |
+| Context detection — Hybrid | Same | Nano if ready, else `ONLY_IN_CLOUD` | Yes, when Nano is missing or errors |
+| Context detection — Cloud | Same | `ONLY_IN_CLOUD` | Always cloud; Nano is never loaded (saves memory) |
 | Safe rewrite | Masked text | `PREFER_ON_DEVICE` | Yes — after a rules check confirms no raw values remain |
 | Explain risk | Data type name only | `PREFER_ON_DEVICE` | Yes |
 

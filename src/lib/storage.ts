@@ -6,8 +6,19 @@ import { DETECTOR_GROUPS, type DetectorGroup, type EntityType } from '@/core/typ
  * Only settings, counts and entity *types* are stored.
  */
 
+/**
+ * Where the AI context check runs. It sees the user's text with IDs, cards and
+ * keys already replaced by placeholders (rules run first, always on-device).
+ * - on_device: Gemini Nano only; if missing, rules only (default, most private).
+ * - hybrid: Nano when available, else the cloud model.
+ * - cloud: always the cloud model; Nano is never loaded (saves memory).
+ */
+export type AiMode = 'on_device' | 'hybrid' | 'cloud';
+
 export interface Settings {
   enabled: boolean;
+  /** Missing in settings saved before this option existed → `on_device`. */
+  aiMode?: AiMode;
   groups: Record<DetectorGroup, boolean>;
   /** Tier 2 origin match patterns the user turned on, e.g. `https://github.com/*`. */
   tier2Sites: string[];
@@ -15,6 +26,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   enabled: true,
+  aiMode: 'on_device',
   groups: Object.fromEntries(DETECTOR_GROUPS.map((g) => [g, true])) as Record<
     DetectorGroup,
     boolean
@@ -37,6 +49,12 @@ export interface Ledger {
   onDeviceScans: number;
   /** Cloud calls made (always with already-masked text). */
   cloudCalls: number;
+  /**
+   * Context checks run by the cloud model (hybrid/cloud mode). These carry the
+   * user's text minus rule-detected values, so names or health details can be in it.
+   * Optional: ledgers saved before this field existed don't have it.
+   */
+  cloudScans?: number;
   /** Cloud calls refused because the text still contained raw values. */
   cloudCallsBlocked: number;
   since: number;
@@ -47,6 +65,7 @@ export const EMPTY_LEDGER: Ledger = {
   itemsMasked: 0,
   onDeviceScans: 0,
   cloudCalls: 0,
+  cloudScans: 0,
   cloudCallsBlocked: 0,
   since: 0,
 };

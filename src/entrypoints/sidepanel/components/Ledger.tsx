@@ -16,6 +16,7 @@ function Stat({ value, label, accent }: { value: number; label: string; accent?:
 
 export function Ledger() {
   const ledger = useStorageItem(ledgerItem);
+  const cloudScans = ledger.cloudScans ?? 0;
   return (
     <Card title="Privacy ledger">
       <div className="grid grid-cols-2 gap-2">
@@ -23,12 +24,21 @@ export function Ledger() {
         <Stat value={ledger.itemsMasked} label="Items masked" />
         <Stat value={ledger.onDeviceScans} label="On-device AI calls" />
         <Stat value={ledger.cloudCalls} label="Cloud calls (masked text)" />
+        {cloudScans > 0 && <Stat value={cloudScans} label="Cloud AI checks" />}
       </div>
-      <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-        <strong>0 raw values sent to the cloud.</strong> Detection is on-device only, and cloud
-        requests are refused in code if the text still contains raw values
-        {ledger.cloudCallsBlocked > 0 ? ` (${ledger.cloudCallsBlocked} refused so far)` : ''}.
-      </p>
+      {cloudScans === 0 ? (
+        <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+          <strong>0 raw values sent to the cloud.</strong> Detection ran on this device, and cloud
+          requests are refused in code if the text still contains raw values
+          {ledger.cloudCallsBlocked > 0 ? ` (${ledger.cloudCallsBlocked} refused so far)` : ''}.
+        </p>
+      ) : (
+        <p className="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900">
+          <strong>IDs, card numbers and keys never left this device.</strong> {cloudScans} AI check
+          {cloudScans === 1 ? '' : 's'} ran in the cloud (hybrid/cloud mode); those send your text
+          with those values removed, so names or health details can be included.
+        </p>
+      )}
     </Card>
   );
 }

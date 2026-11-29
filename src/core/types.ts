@@ -38,7 +38,7 @@ export const ENTITY_TYPES = [
 export type EntityType = (typeof ENTITY_TYPES)[number];
 
 /** Where a finding came from. Shown to the user so they know why it was flagged. */
-export type FindingSource = 'rule' | 'on_device_ai';
+export type FindingSource = 'rule' | 'on_device_ai' | 'cloud_ai';
 
 export interface Finding {
   type: EntityType;

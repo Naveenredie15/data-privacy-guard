@@ -3,6 +3,8 @@ import { isFirebaseConfigured } from '@/lib/ai/firebase';
 import { getDetectionModel } from '@/lib/ai/models';
 import { errorMessage, readAiStatus } from '@/lib/ai/status';
 import type { AiStatus } from '@/lib/messaging';
+import { type AiMode, settingsItem } from '@/lib/storage';
+import { useStorageItem } from '../hooks';
 import { Card } from './Card';
 import { ModelMemory } from './ModelMemory';
 
@@ -58,10 +60,10 @@ export function AiSetup() {
       }
     >
       <p className="text-xs text-slate-600">
-        Gemini Nano checks for names, addresses, salary and medical details. It runs only on this
-        device. If it is off, rules still catch IDs, card numbers and secrets — nothing falls back
-        to the cloud.
+        The AI check looks for names, addresses, salary and medical details. Rules for IDs, card
+        numbers and secrets always run on this device, and those values are never sent anywhere.
       </p>
+      <AiModePicker />
       {status?.state === 'needs-download' && (
         <button
           type="button"
@@ -91,5 +93,56 @@ export function AiSetup() {
       {status?.state === 'ready' && <ModelMemory />}
       {error && <p className="mt-2 text-xs text-rose-700">{error}</p>}
     </Card>
+  );
+}
+
+const MODES: { value: AiMode; label: string; help: string }[] = [
+  {
+    value: 'on_device',
+    label: 'On-device only',
+    help: 'Most private. Gemini Nano on this device; if it is missing, rules only.',
+  },
+  {
+    value: 'hybrid',
+    label: 'Hybrid',
+    help: 'Nano when available; otherwise the cloud model (Gemini Flash-Lite) checks your text with IDs, cards and keys removed.',
+  },
+  {
+    value: 'cloud',
+    label: 'Cloud',
+    help: 'Saves memory: Nano is never loaded. The cloud model checks your text with IDs, cards and keys removed.',
+  },
+];
+
+function AiModePicker() {
+  const settings = useStorageItem(settingsItem);
+  const current = settings.aiMode ?? 'on_device';
+  const help = MODES.find((m) => m.value === current)?.help;
+  return (
+    <fieldset className="mt-3">
+      <legend className="text-xs font-medium text-slate-700">Where the AI check runs</legend>
+      <div className="mt-1 grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
+        {MODES.map((m) => (
+          <label
+            key={m.value}
+            className={`cursor-pointer rounded-md px-2 py-1 text-center text-xs ${
+              current === m.value ? 'bg-white font-medium shadow-sm' : 'text-slate-600'
+            }`}
+          >
+            <input
+              type="radio"
+              name="ai-mode"
+              className="sr-only"
+              checked={current === m.value}
+              onChange={() => void settingsItem.setValue({ ...settings, aiMode: m.value })}
+            />
+            {m.label}
+          </label>
+        ))}
+      </div>
+      <p className={`mt-1 text-xs ${current === 'on_device' ? 'text-slate-500' : 'text-sky-800'}`}>
+        {help}
+      </p>
+    </fieldset>
   );
 }

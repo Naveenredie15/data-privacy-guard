@@ -5,6 +5,7 @@ import {
   ENTITY_INFO,
   type EntityType,
   type Finding,
+  type FindingSource,
   isEntityType,
 } from './types';
 
@@ -84,6 +85,7 @@ export function verifyAiCandidates(
   candidates: readonly AiCandidate[],
   existing: readonly Finding[],
   groups: ReadonlySet<DetectorGroup> = ALL_GROUPS,
+  source: Exclude<FindingSource, 'rule'> = 'on_device_ai',
 ): Finding[] {
   const accepted: Finding[] = [...existing];
   const out: Finding[] = [];
@@ -106,7 +108,7 @@ export function verifyAiCandidates(
         start,
         end: start + needle.length,
         value: needle,
-        source: 'on_device_ai',
+        source,
         reason: sanitizeReason(c.reason, needle) || `Looks like a ${label.toLowerCase()}`,
       };
       if (accepted.some((k) => overlaps(k, finding))) continue;

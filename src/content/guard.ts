@@ -44,6 +44,8 @@ export class ComposerGuard {
   #ai: Finding[] = [];
   #aiCandidates: AiCandidate[] = [];
   #aiCheck: AiCheckState = 'off';
+  /** Where the last successful AI check ran. */
+  #aiSource: 'on_device_ai' | 'cloud_ai' = 'on_device_ai';
   #aiReason = '';
   #aiSeq = 0;
   /** Text the last *successful* on-device check covered. */
@@ -186,7 +188,13 @@ export class ComposerGuard {
     this.#text = text;
     this.#rules = scanWithRules(text, { groups: this.#groups });
     // Re-anchor previous AI results against the new text so underlines persist while typing.
-    this.#ai = verifyAiCandidates(text, this.#aiCandidates, this.#rules, this.#groups);
+    this.#ai = verifyAiCandidates(
+      text,
+      this.#aiCandidates,
+      this.#rules,
+      this.#groups,
+      this.#aiSource,
+    );
     this.#render();
     this.#scheduleCount();
   }
@@ -232,6 +240,7 @@ export class ComposerGuard {
     if (result.ok) this.#aiCheckedText = text;
     if (result.ok) {
       this.#aiCheck = 'on';
+      this.#aiSource = result.source === 'in_cloud' ? 'cloud_ai' : 'on_device_ai';
       this.#aiReason = '';
       this.#aiCandidates = result.candidates;
     } else {
@@ -240,7 +249,13 @@ export class ComposerGuard {
       this.#aiReason = result.reason;
       this.#aiCandidates = [];
     }
-    this.#ai = verifyAiCandidates(this.#text, this.#aiCandidates, this.#rules, this.#groups);
+    this.#ai = verifyAiCandidates(
+      this.#text,
+      this.#aiCandidates,
+      this.#rules,
+      this.#groups,
+      this.#aiSource,
+    );
     this.#render();
     this.#scheduleCount();
   }
@@ -318,7 +333,7 @@ export class ComposerGuard {
       this.#scanRules(); // sync #text with the editor
       const before = new Set(this.#visible().map((f) => f.value));
       const text = this.#text;
-      this.#note = { kind: 'info', text: 'Checking on-device before sending…' };
+      this.#note = { kind: 'info', text: 'Running the AI check before sending…' };
       this.#badge.open();
       this.#render();
 
@@ -347,7 +362,7 @@ export class ComposerGuard {
         this.#sendAnywayText = text;
         this.#note = {
           kind: 'error',
-          text: `Not sent: the on-device check didn't finish${this.#aiReason ? ` (${this.#aiReason})` : ''}. Press send again to send with rules only.`,
+          text: `Not sent: the AI check didn't finish${this.#aiReason ? ` (${this.#aiReason})` : ''}. Press send again to send with rules only.`,
         };
         this.#render();
         return;
@@ -436,6 +451,7 @@ export class ComposerGuard {
     this.#badge.update({
       findings: visible,
       aiCheck: this.#aiCheck,
+      aiSource: this.#aiSource,
       aiReason: this.#aiReason,
       note: this.#note,
     });

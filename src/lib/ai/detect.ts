@@ -1,9 +1,12 @@
 import { InferenceSource } from 'firebase/ai';
 import { z } from 'zod';
-import type { AiCandidate } from '@/core/engine';
-import type { AiDetectResult } from '@/lib/messaging';
+import { type AiCandidate, scanWithRules } from '@/core/engine';
+import { applyReplacements } from '@/core/masking';
+import type { AiDetectResult, InferenceOrigin } from '@/lib/messaging';
+import type { AiMode } from '@/lib/storage';
 import { chunkText } from './chunk';
-import { getDetectionModel } from './models';
+import { isFirebaseConfigured } from './firebase';
+import { getCloudDetectionModel, getDetectionModel } from './models';
 import { AI_ENTITY_TYPES } from './prompts';
 import { errorMessage, readAiStatus } from './status';
 
@@ -38,38 +41,74 @@ const chunkCache = new Map<string, AiCandidate[]>();
 let queue: Promise<unknown> = Promise.resolve();
 
 /**
- * Runs on-device context detection. Never touches the cloud: the model is
- * ONLY_ON_DEVICE and we also refuse to run unless Nano is already downloaded.
+ * Runs the AI context check where `mode` says (see `AiMode`).
+ * - on_device: ONLY_ON_DEVICE; if Nano is missing, fail closed (rules only).
+ * - hybrid: Nano when ready; if Nano is missing or errors, the cloud model.
+ * - cloud: the cloud model only; Nano is never loaded.
+ * Before any cloud call, rule-detected values (IDs, cards, keys) are replaced
+ * with `[TYPE]` placeholders, and the call is refused if rules still find one.
  */
-export async function detectContext(text: string): Promise<AiDetectResult> {
-  const status = await readAiStatus();
-  if (status.state !== 'ready') {
-    return { ok: false, reason: `on-device AI ${status.state}`, notSetUp: true };
+export async function detectContext(
+  text: string,
+  mode: AiMode = 'on_device',
+): Promise<AiDetectResult> {
+  if (mode !== 'cloud') {
+    const status = await readAiStatus();
+    if (status.state === 'ready') {
+      const local = await runChunks(text, 'on_device');
+      if (local.ok || mode === 'on_device') return local;
+      // hybrid: Nano failed at runtime (e.g. out of memory) → cloud below.
+    } else if (mode === 'on_device') {
+      return { ok: false, reason: `on-device AI ${status.state}`, notSetUp: true };
+    }
   }
+  if (!isFirebaseConfigured()) {
+    return { ok: false, reason: 'cloud AI not configured', notSetUp: true };
+  }
+  let clean: string;
+  try {
+    clean = scrubRuleValues(text);
+  } catch (error) {
+    return { ok: false, reason: errorMessage(error) };
+  }
+  return runChunks(clean, 'in_cloud');
+}
 
+/** Replaces every rule-detected value with `[TYPE]`, so the cloud never sees IDs or keys. */
+export function scrubRuleValues(text: string): string {
+  const scrubbed = applyReplacements(
+    text,
+    scanWithRules(text).map((f) => ({ start: f.start, end: f.end, placeholder: `[${f.type}]` })),
+  );
+  if (scanWithRules(scrubbed).length > 0) throw new Error('Refusing cloud check: raw values left.');
+  return scrubbed;
+}
+
+async function runChunks(text: string, where: InferenceOrigin): Promise<AiDetectResult> {
   const chunks = chunkText(text).slice(0, MAX_CHUNKS);
   const candidates: AiCandidate[] = [];
   try {
     for (const chunk of chunks) {
-      candidates.push(...(await detectChunk(chunk)));
+      candidates.push(...(await detectChunk(chunk, where)));
     }
-    return { ok: true, candidates };
+    return { ok: true, candidates, source: where };
   } catch (error) {
     return { ok: false, reason: errorMessage(error) };
   }
 }
 
-function detectChunk(chunk: string): Promise<AiCandidate[]> {
-  const cached = chunkCache.get(chunk);
+function detectChunk(chunk: string, where: InferenceOrigin): Promise<AiCandidate[]> {
+  const key = `${where}:${chunk}`;
+  const cached = chunkCache.get(key);
   if (cached) return Promise.resolve(cached);
 
-  // Nano runs one prompt at a time; serialise to avoid piling up sessions.
-  const run = queue.then(async () => {
+  const call = async () => {
+    const model = where === 'on_device' ? getDetectionModel() : getCloudDetectionModel();
     const result = await withTimeout(
-      getDetectionModel().generateContent(`Text:\n"""\n${chunk}\n"""`),
+      model.generateContent(`Text:\n"""\n${chunk}\n"""`),
       CHUNK_TIMEOUT_MS,
     );
-    if (result.response.inferenceSource !== InferenceSource.ON_DEVICE) {
+    if (where === 'on_device' && result.response.inferenceSource !== InferenceSource.ON_DEVICE) {
       // Defence in depth: ONLY_ON_DEVICE should make this impossible.
       throw new Error('Refusing non-on-device detection result.');
     }
@@ -78,9 +117,13 @@ function detectChunk(chunk: string): Promise<AiCandidate[]> {
       const oldest = chunkCache.keys().next().value;
       if (oldest !== undefined) chunkCache.delete(oldest);
     }
-    chunkCache.set(chunk, items);
+    chunkCache.set(key, items);
     return items;
-  });
+  };
+  // Nano runs one prompt at a time; serialise to avoid piling up sessions.
+  // Cloud calls don't need the queue.
+  if (where === 'in_cloud') return call();
+  const run = queue.then(call);
   queue = run.catch(() => undefined);
   return run;
 }

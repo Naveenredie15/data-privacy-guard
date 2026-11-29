@@ -51,6 +51,22 @@ export const getDetectionModel = () =>
     }),
   );
 
+/**
+ * Cloud context check, used only when the user picks hybrid or cloud mode.
+ * Callers must pass text with rule-detected values already replaced.
+ */
+export const getCloudDetectionModel = () =>
+  model('detect-cloud', (ai) =>
+    getGenerativeModel(ai, {
+      mode: InferenceMode.ONLY_IN_CLOUD,
+      inCloudParams: {
+        model: CLOUD_MODEL,
+        systemInstruction: DETECTION_SYSTEM_PROMPT,
+        generationConfig: { responseMimeType: 'application/json', responseSchema: detectionSchema },
+      },
+    }),
+  );
+
 /** Rewrite and explain only ever see masked text, so the cloud is an allowed fallback. */
 export const getRewriteModel = (preferCloud = false) =>
   model(preferCloud ? 'rewrite-cloud' : 'rewrite', (ai) =>
