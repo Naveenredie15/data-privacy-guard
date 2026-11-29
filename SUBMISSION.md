@@ -97,8 +97,8 @@ Scanning images and PDFs, Hindi and other Indian languages, letter-only secrets 
 
 ## Try it
 
-1. Download `data-privacy-guard-0.1.0-chrome.zip` from the [v0.1.0 release](https://github.com/Naveenredie15/data-privacy-guard/releases/tag/v0.1.0) and unzip it.
-2. Open `chrome://extensions` → turn on **Developer mode** → **Load unpacked** → pick the unzipped folder. Chrome desktop 139+.
+1. From the [v0.1.0 release](https://github.com/Naveenredie15/data-privacy-guard/releases/tag/v0.1.0) → **Assets**, download **`data-privacy-guard-0.1.0-chrome.zip`** (not "Source code") and unzip it.
+2. Open `chrome://extensions` → turn on **Developer mode** → **Load unpacked** → pick the unzipped `data-privacy-guard-0.1.0-chrome` folder. Chrome desktop 139+.
 3. The Try-it page opens by itself (no chatbot account needed). Click **Tax help** → badge → **Mask all** → **Send**: the reply shows the real values, while the "AI" only got `[PAN_1]`.
 4. Try **Bank + health**: the AI check (Hybrid mode by default) finds items the rules can't, like "ATM PIN". After a cloud check, open **What the cloud saw** in the badge to see the decoy.
 5. The release build works out of the box: cloud checks are enabled for judging. Gemini Nano is optional (22 GB free disk, GPU > 4 GB VRAM or 16 GB RAM); without it, Hybrid uses the cloud decoy check and rules always run.
