@@ -1,0 +1,14 @@
+node_modules/
+.output/
+.wxt/
+dist/
+*.zip
+coverage/
+.env
+.env.local
+.env.*.local
+.DS_Store
+*.log
+web-ext.config.ts
+test-results/
+playwright-report/

@@ -1,0 +1,6 @@
+# Dependency build scripts are denied unless listed here (supply-chain hardening).
+allowBuilds:
+  esbuild: true
+  "@firebase/util": false
+  protobufjs: false
+  spawn-sync: false

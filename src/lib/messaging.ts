@@ -1,0 +1,58 @@
+import { defineExtensionMessaging } from '@webext-core/messaging';
+import type { AiCandidate } from '@/core/engine';
+import type { EntityType } from '@/core/types';
+import type { PrivacyEventAction } from './storage';
+
+/** Where a model call ran. Mirrors Firebase's `InferenceSource` values. */
+export type InferenceOrigin = 'on_device' | 'in_cloud';
+
+export type AiAvailability = 'available' | 'downloadable' | 'downloading' | 'unavailable';
+
+export type AiStatus =
+  | { state: 'ready' }
+  | { state: 'needs-download' }
+  | { state: 'downloading' }
+  | { state: 'unavailable'; reason: string }
+  | { state: 'not-configured' };
+
+export type AiDetectResult =
+  | { ok: true; candidates: AiCandidate[] }
+  | { ok: false; reason: string };
+
+export interface LedgerUpdate {
+  site: string;
+  action: PrivacyEventAction;
+  /** Count per entity type. */
+  types: Partial<Record<EntityType, number>>;
+}
+
+/**
+ * Message protocol. Raw text only travels between extension contexts on this
+ * device (content script → background → offscreen). It is never persisted.
+ */
+interface ProtocolMap {
+  /** Content script → background: run on-device context detection. */
+  detectContext(data: { text: string }): AiDetectResult;
+  /** Background → offscreen document: actually call the on-device model. */
+  offscreenDetect(data: { text: string }): AiDetectResult;
+  /** Any → background: on-device AI status. */
+  getAiStatus(): AiStatus;
+  offscreenStatus(): AiStatus;
+  /** Content script → background: record counts (no values). */
+  recordLedger(data: LedgerUpdate): void;
+  /** Any → background: add to ledger counters. Background is the only ledger writer. */
+  bumpLedger(data: Partial<Record<LedgerCounter, number>>): void;
+  /** Content script → background: number of open findings, for the toolbar badge. */
+  setFindingCount(data: { count: number }): void;
+  /** Content script → background → offscreen: explain why a type is sensitive (type only). */
+  explainRisk(data: { type: EntityType }): ExplainResult;
+  offscreenExplain(data: { type: EntityType }): ExplainResult;
+}
+
+export type LedgerCounter = 'onDeviceScans' | 'cloudCalls' | 'cloudCallsBlocked';
+
+export type ExplainResult =
+  | { ok: true; text: string; source: InferenceOrigin }
+  | { ok: false; reason: string };
+
+export const { sendMessage, onMessage } = defineExtensionMessaging<ProtocolMap>();

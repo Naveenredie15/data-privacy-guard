@@ -1,0 +1,24 @@
+name: New detector / false positive
+description: Ask for a new kind of sensitive data, or report a wrong match
+labels: [detector]
+body:
+  - type: markdown
+    attributes:
+      value: "**Use fake values only.** For IDs with checksums, generate a valid fake one."
+  - type: input
+    id: type
+    attributes:
+      label: Data type
+      placeholder: e.g. Driving licence (India), Brazilian CPF
+    validations:
+      required: true
+  - type: textarea
+    id: format
+    attributes:
+      label: Format and a public spec link
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Fake examples that should and should not match

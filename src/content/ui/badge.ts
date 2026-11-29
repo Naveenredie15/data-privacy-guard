@@ -1,0 +1,200 @@
+import { previewValue } from '@/core/masking';
+import { ENTITY_INFO, type EntityType, type Finding } from '@/core/types';
+import { BADGE_CSS, SHIELD_ICON } from './styles';
+
+export type AiCheckState = 'on' | 'off' | 'scanning';
+
+export interface BadgeState {
+  findings: readonly Finding[];
+  aiCheck: AiCheckState;
+  aiReason?: string;
+  note?: { kind: 'info' | 'error'; text: string; action?: { label: string; run: () => void } };
+}
+
+export interface BadgeActions {
+  maskAll(): void;
+  maskOne(finding: Finding): void;
+  ignoreOne(finding: Finding): void;
+  ignoreAll(): void;
+  explain(type: EntityType): void;
+}
+
+const SOURCE_LABEL = { rule: 'Rule', on_device_ai: 'On-device AI' } as const;
+
+/**
+ * The floating "N sensitive items" badge and its panel, isolated in a shadow
+ * root so page CSS can't break it. The root is open on purpose: the badge only
+ * shows partial previews of text the page already has in its own composer, so
+ * closing it would add no privacy. Restored values, by contrast, use a closed
+ * root (see restorer.ts).
+ */
+export class Badge {
+  readonly #host: HTMLElement;
+  readonly #root: HTMLDivElement;
+  readonly #actions: BadgeActions;
+  #anchor: HTMLElement | null = null;
+  #open = false;
+  #state: BadgeState = { findings: [], aiCheck: 'off' };
+  #raf = 0;
+
+  constructor(actions: BadgeActions) {
+    this.#actions = actions;
+    this.#host = document.createElement('dpg-badge');
+    this.#host.setAttribute('data-dpg-ignore', '');
+    const shadow = this.#host.attachShadow({ mode: 'open' });
+    const style = document.createElement('style');
+    style.textContent = BADGE_CSS;
+    this.#root = document.createElement('div');
+    this.#root.className = 'root';
+    this.#root.hidden = true;
+    shadow.append(style, this.#root);
+    document.documentElement.append(this.#host);
+
+    window.addEventListener('scroll', this.#schedulePosition, { capture: true, passive: true });
+    window.addEventListener('resize', this.#schedulePosition, { passive: true });
+    this.#root.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.#setOpen(false);
+    });
+  }
+
+  attach(anchor: HTMLElement | null): void {
+    this.#anchor = anchor;
+    this.#schedulePosition();
+  }
+
+  update(state: BadgeState): void {
+    this.#state = state;
+    if (state.findings.length === 0 && !state.note) this.#open = false;
+    this.#render();
+  }
+
+  destroy(): void {
+    window.removeEventListener('scroll', this.#schedulePosition, { capture: true });
+    window.removeEventListener('resize', this.#schedulePosition);
+    cancelAnimationFrame(this.#raf);
+    this.#host.remove();
+  }
+
+  #setOpen(open: boolean) {
+    this.#open = open;
+    this.#render();
+  }
+
+  #schedulePosition = () => {
+    cancelAnimationFrame(this.#raf);
+    this.#raf = requestAnimationFrame(() => this.#position());
+  };
+
+  #position() {
+    const anchor = this.#anchor;
+    if (!anchor?.isConnected) {
+      this.#root.hidden = true;
+      return;
+    }
+    const rect = anchor.getBoundingClientRect();
+    const top = Math.max(4, rect.top - 34);
+    this.#root.style.top = `${top}px`;
+    this.#root.style.right = `${Math.max(4, window.innerWidth - rect.right)}px`;
+    this.#root.dataset.placement = rect.top > 460 ? 'up' : 'down';
+  }
+
+  #render() {
+    const { findings, aiCheck, note } = this.#state;
+    const visible = findings.length > 0 || Boolean(note);
+    this.#root.hidden = !visible || !this.#anchor?.isConnected;
+    this.#root.replaceChildren();
+    if (!visible) return;
+    this.#position();
+
+    const onlyAi = findings.length > 0 && findings.every((f) => f.source === 'on_device_ai');
+    const pill = el('button', { class: `pill${onlyAi ? ' ai' : ''}`, type: 'button' });
+    pill.setAttribute('aria-expanded', String(this.#open));
+    pill.innerHTML = SHIELD_ICON;
+    pill.append(
+      text(findings.length === 1 ? '1 sensitive item' : `${findings.length} sensitive items`),
+    );
+    pill.addEventListener('click', () => this.#setOpen(!this.#open));
+    this.#root.append(pill);
+
+    if (!this.#open) return;
+    const panel = el('div', {
+      class: `panel ${this.#root.dataset.placement ?? 'up'}`,
+      role: 'dialog',
+      'aria-label': 'Sensitive items',
+    });
+
+    const head = el('div', { class: 'head' });
+    head.append(el('h2', {}, `Sensitive items (${findings.length})`));
+    const status = el(
+      'span',
+      { class: `status${aiCheck === 'on' ? ' on' : ''}` },
+      aiCheck === 'on'
+        ? 'AI check: on-device'
+        : aiCheck === 'scanning'
+          ? 'AI check: scanning…'
+          : 'AI check off — rules only',
+    );
+    if (this.#state.aiReason) status.title = this.#state.aiReason;
+    head.append(status);
+    panel.append(head);
+
+    const list = el('ul', { class: 'list' });
+    for (const f of findings) list.append(this.#renderItem(f));
+    panel.append(list);
+
+    if (note) {
+      const n = el('div', { class: `note${note.kind === 'error' ? ' error' : ''}` }, note.text);
+      if (note.action) {
+        const { label, run } = note.action;
+        const b = el('button', { class: 'link', type: 'button' }, ` ${label}`);
+        b.addEventListener('click', run);
+        n.append(b);
+      }
+      panel.append(n);
+    }
+
+    if (findings.length > 0) {
+      const foot = el('div', { class: 'foot' });
+      const ignoreAll = el('button', { class: 'btn', type: 'button' }, 'Ignore all');
+      ignoreAll.addEventListener('click', () => this.#actions.ignoreAll());
+      const maskAll = el('button', { class: 'btn primary', type: 'button' }, 'Mask all');
+      maskAll.addEventListener('click', () => this.#actions.maskAll());
+      foot.append(ignoreAll, maskAll);
+      panel.append(foot);
+    }
+    this.#root.append(panel);
+  }
+
+  #renderItem(f: Finding): HTMLLIElement {
+    const li = el('li', { class: 'item' });
+    const label = el('div', { class: 'label' }, ENTITY_INFO[f.type].label);
+    label.append(el('span', { class: `chip ${f.source}` }, SOURCE_LABEL[f.source]));
+    const meta = el('div', { class: 'meta' });
+    meta.append(el('span', { class: 'preview' }, previewValue(f.value)), text(` · ${f.reason} `));
+    const why = el('button', { class: 'link', type: 'button' }, 'Why risky?');
+    why.addEventListener('click', () => this.#actions.explain(f.type));
+    meta.append(why);
+
+    const actions = el('div', { class: 'actions' });
+    const mask = el('button', { class: 'btn', type: 'button' }, 'Mask');
+    mask.addEventListener('click', () => this.#actions.maskOne(f));
+    const ignore = el('button', { class: 'btn', type: 'button' }, 'Ignore');
+    ignore.addEventListener('click', () => this.#actions.ignoreOne(f));
+    actions.append(mask, ignore);
+    li.append(label, actions, meta);
+    return li;
+  }
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  attrs: Record<string, string> = {},
+  content?: string,
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (content !== undefined) node.textContent = content;
+  return node;
+}
+
+const text = (s: string) => document.createTextNode(s);

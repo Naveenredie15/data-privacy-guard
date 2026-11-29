@@ -1,0 +1,122 @@
+# Handoff — Data Privacy Guard
+
+Written Nov 29, 2026. **Deadline: Nov 30, 2026, 2:00pm PST** (#BuildHybridAI).
+
+## Current state
+
+| Area | Status |
+|---|---|
+| Rules detection (IDs, financial, contact, secrets) | Done, unit-tested (70 tests) |
+| Underline, badge, mask, ignore, restore replies | Done, tested in Chromium against a fake chatgpt.com page (4 e2e tests) |
+| Fail-closed ("AI check off — rules only") | Done, e2e-tested |
+| Side panel (setup, ledger, events, sites, detectors, safe rewrite) | Built, typechecks, **never opened in a real browser** |
+| Gemini Nano detection via Firebase (`ONLY_ON_DEVICE`) | Written, **never run** — no Firebase project yet |
+| Safe rewrite / Explain risk (`PREFER_ON_DEVICE`) | Written, **never run** |
+| App Check | Debug-token path only, **never run** |
+| Tier 2 sites (runtime content-script registration) | Written, **not tested** |
+| Images | Not started (deferred) |
+| Git | `git init` done, **nothing committed** |
+
+## Run it
+
+```bash
+cd /Users/naveenreddy/Documents/Naveen/data-privacy-guard
+alias p='npx -y pnpm@12.23.0'   # global pnpm is broken on this machine
+p install
+p build                          # → .output/chrome-mv3
+p test                           # unit
+p exec playwright test           # e2e (needs a build first)
+```
+
+Load: `chrome://extensions` → Developer mode → Load unpacked → `.output/chrome-mv3`.
+
+## Next steps (in order)
+
+### 1. Cleanup (5 min)
+- [ ] Delete `tests/e2e/debug.spec.ts` (leftover debug file; source of the only lint warnings).
+- [ ] Replace `OWNER` in `package.json` and `.github/ISSUE_TEMPLATE/config.yml` with the GitHub org/user.
+- [ ] First commit, create the public GitHub repo, push. Check CI goes green.
+
+### 2. Firebase + Nano (blocking for the hackathon, ~45 min)
+- [ ] Create a Firebase project → add Web app → copy config into `.env.local` (from `.env.example`).
+- [ ] Console → AI Logic → enable Gemini Developer API.
+- [ ] Generate a UUID, set `WXT_APPCHECK_DEBUG_TOKEN` in `.env.local`, register it under App Check → Apps → Manage debug tokens.
+- [ ] Enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, restart Chrome.
+- [ ] `p build`, reload the extension, open side panel → **Enable on-device AI** → wait for download.
+- [ ] Verify in this order and fix what breaks:
+  1. Side panel status shows "Ready — on-device".
+  2. On ChatGPT, type "Meera Iyer from Chennai has diabetes" → amber underlines, badge says "AI check: on-device". Ledger "On-device AI calls" goes up.
+  3. "Why risky?" in the badge returns text.
+  4. Side panel → Safe rewrite returns a rewrite and shows on-device or cloud.
+
+**Most likely failures and where to look**
+
+| Symptom | Likely cause | File |
+|---|---|---|
+| Status stuck "Unavailable" in badge but "Ready" in side panel | Prompt API not exposed in the offscreen document | `src/entrypoints/background.ts` (`ensureOffscreen`), `src/lib/ai/status.ts`. Fallback: run detection in the side panel when it is open |
+| Nano returns junk / empty items | `responseConstraint` schema format or prompt | `src/lib/ai/prompts.ts`, `src/lib/ai/models.ts` |
+| Cloud calls fail with 401/403 | App Check token not registered or not picked up | `src/lib/ai/firebase.ts` |
+| Download never starts | `initializeDeviceModel` needs a real click; check disk/RAM requirements | `src/entrypoints/sidepanel/components/AiSetup.tsx` |
+
+### 3. Test on live sites (~45 min)
+For each Tier 1 site, check: badge appears, Mask all works, Enter still sends, reply restore shows real values.
+
+| Site | Typing/mask | Restore | Notes |
+|---|---|---|---|
+| ChatGPT | ☐ | ☐ | Demo site — must work |
+| Gemini | ☐ | ☐ | Quill editor |
+| Claude | ☐ | ☐ | ProseMirror |
+| Perplexity, Copilot, DeepSeek | ☐ | ☐ | Reply selectors are guesses |
+
+- If restore selectors are wrong: inspect the reply element and update `replySelectors` in `src/lib/sites.ts`.
+- If restore breaks the page (React errors after streaming): increase `QUIET_MS` in `src/content/restorer.ts`, or limit restore to finished messages.
+- Add GitHub as a Tier 2 site from the side panel, reload a GitHub issue page, paste a fake API key (demo flow 2).
+
+### 4. Demo video (≤3 min, YouTube, English)
+Suggested script:
+1. (0:00) Problem: people paste Aadhaar, PAN, API keys into chatbots.
+2. (0:20) ChatGPT: paste a prompt with Aadhaar + a person's medical detail → red underlines (rules) + amber (Nano) → badge list showing "Rule" vs "On-device AI".
+3. (0:50) Mask all → send → reply shows real values restored, highlighted green. Explain the chatbot only saw `[AADHAAR_1]`.
+4. (1:30) Turn off Wi-Fi or disable Nano → "AI check off — rules only": fail-closed, no cloud fallback.
+5. (1:50) Side panel: Safe rewrite (masked text → hybrid model, shows on-device vs cloud) + ledger "0 raw values sent to cloud".
+6. (2:20) GitHub issue + API key (Tier 2).
+7. (2:40) Architecture slide: raw data on-device only, clean data may use cloud.
+
+Use fake data only (samples in `tests/fixtures/samples.ts`; valid fake Aadhaar: `2341 2341 2346`).
+
+### 5. Submission
+- [ ] Repo public, README setup steps verified from a clean clone.
+- [ ] Confirm `.env.local` is not committed (`git check-ignore .env.local`).
+- [ ] Submit repo link + YouTube link before 2:00pm PST.
+
+## After the hackathon
+
+| Item | Notes |
+|---|---|
+| Image masking (plan Flow 3) | Nano image input + Tesseract for positions |
+| Remote Config for detector patterns | Plan section 8 |
+| Production App Check | No extension attestation provider yet; needs a backend-issued custom token |
+| Underlines in `<textarea>` | Needs a mirror overlay; badge only for now |
+| Indic names | Nano doesn't support Indian languages |
+| Web Store submission | Justify `DOM_PARSER` offscreen reason; privacy policy page |
+| Open tabs after adding a Tier 2 site | Inject with `scripting.executeScript` instead of requiring reload |
+
+## Key files
+
+| Path | What |
+|---|---|
+| `PLAN.md` | Original product plan (unchanged) |
+| `docs/ARCHITECTURE.md` | Contexts, pipeline, privacy invariants |
+| `src/core/detectors/*` | Rule detectors — add new ones here |
+| `src/core/engine.ts` | Scan + AI result verification |
+| `src/content/guard.ts` | In-page orchestrator |
+| `src/lib/ai/*` | Firebase setup, models, prompts, detect, assist |
+| `src/entrypoints/background.ts` | Message routing, offscreen lifecycle, ledger, Tier 2 |
+| `tests/fixtures/samples.ts` | Labelled test set |
+
+## Decisions already made (don't reopen without reason)
+- Text only for v1; images deferred.
+- Detection never uses the cloud. Cloud only gets text that passes `assertMasked()` (`src/lib/ai/assist.ts`).
+- Badge uses an open shadow root (the page already has that text); restored values use a closed root.
+- Nano runs in an offscreen document because the Prompt API isn't available in service workers.
+- Name stays "Data Privacy Guard" until a final name is picked.
