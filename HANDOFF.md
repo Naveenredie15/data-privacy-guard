@@ -23,12 +23,12 @@ Written Nov 29, 2026. **Deadline: Nov 30, 2026, 2:00pm PST** (#BuildHybridAI).
 cd /Users/naveenreddy/Documents/Naveen/data-privacy-guard
 alias p='npx -y pnpm@12.23.0'   # global pnpm is broken on this machine
 p install
-p build                          # → .output/chrome-mv3
+p build                          # → dist/chrome-mv3
 p test                           # unit
 p exec playwright test           # e2e (needs a build first)
 ```
 
-Load: `chrome://extensions` → Developer mode → Load unpacked → `.output/chrome-mv3`.
+Load: `chrome://extensions` → Developer mode → Load unpacked → `dist/chrome-mv3`.
 
 ## Next steps (in order)
 

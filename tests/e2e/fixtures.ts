@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { type BrowserContext, test as base, chromium } from '@playwright/test';
 
-const EXTENSION_PATH = path.resolve(import.meta.dirname, '../../.output/chrome-mv3');
+const EXTENSION_PATH = path.resolve(import.meta.dirname, '../../dist/chrome-mv3');
 
 /** Fake chat page served in place of chatgpt.com so the Tier 1 content script runs. */
 export const CHAT_PAGE = `<!doctype html><html><body>

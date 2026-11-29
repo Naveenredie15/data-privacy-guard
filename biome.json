@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "includes": ["**", "!**/.output", "!**/.wxt", "!**/pnpm-lock.yaml", "!**/*.md"]
+    "includes": ["**", "!**/dist", "!**/.wxt", "!**/pnpm-lock.yaml", "!**/*.md"]
   },
   "formatter": {
     "enabled": true,

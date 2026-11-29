@@ -57,7 +57,7 @@ The extension works without on-device AI or Firebase — rules still run.
 ```bash
 pnpm install
 cp .env.example .env.local   # optional: fill in Firebase values (step 2)
-pnpm build                   # output: .output/chrome-mv3
+pnpm build                   # output: dist/chrome-mv3
 ```
 
 For development with hot reload: `pnpm dev`.
@@ -74,7 +74,7 @@ For development with hot reload: `pnpm dev`.
 ### 3. Enable Gemini Nano
 
 1. Open `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, set **Enabled**, restart Chrome.
-2. Load the extension: `chrome://extensions` → Developer mode → **Load unpacked** → `.output/chrome-mv3`.
+2. Load the extension: `chrome://extensions` → Developer mode → **Load unpacked** → `dist/chrome-mv3`.
 3. Click the toolbar icon to open the side panel → **Enable on-device AI**. The one-time download needs this click.
 
 ## Development
