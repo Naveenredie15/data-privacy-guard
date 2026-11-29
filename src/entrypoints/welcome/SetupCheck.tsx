@@ -73,9 +73,7 @@ export function SetupCheck() {
             </>
           )}
           {status.state === 'downloading' && progress === null && (
-            <p className="mt-1 text-slate-500">
-              Downloading. Until it's done, {meanwhile}.
-            </p>
+            <p className="mt-1 text-slate-500">Downloading. Until it's done, {meanwhile}.</p>
           )}
           {progress !== null && (
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200" aria-hidden>
