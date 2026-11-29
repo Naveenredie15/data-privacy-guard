@@ -58,7 +58,7 @@ interface ProtocolMap {
   setFindingCount(data: { count: number }): void;
   /** Content script → background → offscreen: explain why a type is sensitive (type only). */
   explainRisk(data: { type: EntityType }): ExplainResult;
-  offscreenExplain(data: { type: EntityType }): ExplainResult;
+  offscreenExplain(data: { type: EntityType; preferCloud: boolean }): ExplainResult;
 }
 
 export type LedgerCounter = 'onDeviceScans' | 'cloudScans' | 'cloudCalls' | 'cloudCallsBlocked';

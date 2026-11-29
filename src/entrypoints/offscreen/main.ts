@@ -16,7 +16,7 @@ onMessage('offscreenStatus', () => readAiStatus());
 
 onMessage('offscreenExplain', async ({ data }) => {
   try {
-    const res = await explainRisk(data.type);
+    const res = await explainRisk(data.type, data.preferCloud);
     return { ok: true as const, ...res };
   } catch (error) {
     return { ok: false as const, reason: errorMessage(error) };

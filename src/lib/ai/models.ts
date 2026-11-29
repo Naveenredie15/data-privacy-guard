@@ -80,10 +80,10 @@ export const getRewriteModel = (preferCloud = false) =>
     }),
   );
 
-export const getExplainModel = () =>
-  model('explain', (ai) =>
+export const getExplainModel = (preferCloud = false) =>
+  model(preferCloud ? 'explain-cloud' : 'explain', (ai) =>
     getGenerativeModel(ai, {
-      mode: InferenceMode.PREFER_ON_DEVICE,
+      mode: preferCloud ? InferenceMode.PREFER_IN_CLOUD : InferenceMode.PREFER_ON_DEVICE,
       inCloudParams: { model: CLOUD_MODEL, systemInstruction: EXPLAIN_SYSTEM_PROMPT },
       onDeviceParams: {
         createOptions: { ...LANGUAGE_OPTIONS, initialPrompts: systemPrompt(EXPLAIN_SYSTEM_PROMPT) },

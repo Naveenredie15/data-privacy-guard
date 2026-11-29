@@ -49,10 +49,10 @@ export async function safeRewrite(maskedText: string, preferCloud = false): Prom
 }
 
 /** Explains why a data type is sensitive. Only the type label is sent. */
-export async function explainRisk(type: EntityType): Promise<AssistResult> {
+export async function explainRisk(type: EntityType, preferCloud = false): Promise<AssistResult> {
   const prompt = `Kind of data: ${ENTITY_INFO[type].label}`;
   assertMasked(prompt);
-  const result = await getExplainModel().generateContent(prompt);
+  const result = await getExplainModel(preferCloud).generateContent(prompt);
   const source = result.response.inferenceSource ?? InferenceSource.IN_CLOUD;
   await recordSource(source);
   return { text: result.response.text().trim(), source };

@@ -53,9 +53,13 @@ export default defineBackground(() => {
     if (fromSelf(sender)) await closeOffscreen();
   });
 
-  onMessage('explainRisk', ({ data, sender }) => {
+  onMessage('explainRisk', async ({ data, sender }) => {
     if (!fromSelf(sender)) return { ok: false, reason: 'unknown sender' };
-    return callOffscreen(() => sendMessage('offscreenExplain', data));
+    // Cloud mode: never load Nano, so explain goes to the cloud first too.
+    const { aiMode } = await settingsItem.getValue();
+    return callOffscreen(() =>
+      sendMessage('offscreenExplain', { type: data.type, preferCloud: aiMode === 'cloud' }),
+    );
   });
 
   onMessage('recordLedger', ({ data, sender }) => {

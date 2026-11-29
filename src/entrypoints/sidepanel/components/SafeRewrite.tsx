@@ -44,7 +44,7 @@ export function SafeRewrite() {
         note: ai.ok ? undefined : 'AI check is off, so only rules were used.',
       });
       // 3. Only the masked text may go to the hybrid model.
-      const res = await safeRewrite(masked, preferCloud);
+      const res = await safeRewrite(masked, preferCloud || aiMode === 'cloud');
       setResult({
         masked,
         rewrite: res.text,
