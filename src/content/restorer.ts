@@ -4,7 +4,7 @@ import { type EntityType, findingLabel } from '@/core/types';
 export type RestoreCounts = Partial<Record<EntityType, number>>;
 
 const REVEAL_CSS = `
-:host { all: initial; display: inline; }
+:host { all: initial; display: inline; font: inherit; color: inherit; line-height: inherit; letter-spacing: inherit; }
 mark { background: rgb(16 185 129 / 0.16); color: inherit; font: inherit; border-radius: 3px; padding: 0 2px;
   box-shadow: inset 0 -1.5px 0 rgb(16 185 129 / 0.7); }
 `;
