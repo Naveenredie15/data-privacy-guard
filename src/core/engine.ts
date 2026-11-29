@@ -1,4 +1,5 @@
 import { RULE_DETECTORS, type RuleDetector } from './detectors';
+import { typeFromLabel } from './label-type';
 import {
   DETECTOR_GROUPS,
   type DetectorGroup,
@@ -68,9 +69,12 @@ export function overlaps(a: { start: number; end: number }, b: { start: number; 
 
 /** Raw item as returned by the on-device model, before verification. */
 export interface AiCandidate {
-  type: string;
+  /** Optional: when missing, the type is worked out from `label`. */
+  type?: string;
   text: string;
   reason?: string;
+  /** The model's own short name for the item, e.g. "ATM PIN". */
+  label?: string;
 }
 
 const PLACEHOLDER_ONLY = /^\[[A-Z_]+_\d+\]$/;
@@ -90,8 +94,10 @@ export function verifyAiCandidates(
   const accepted: Finding[] = [...existing];
   const out: Finding[] = [];
   for (const c of candidates) {
-    if (!isEntityType(c.type)) continue;
-    const type = fixAiType(c.type, c.text.trim());
+    const given = isEntityType(c.type) ? c.type : undefined;
+    if (c.type !== undefined && !given) continue; // a type we don't know
+    if (!given && !c.label) continue;
+    const type = fixAiType(given ?? typeFromLabel(c.label ?? ''), c.text.trim());
     const { group, label } = ENTITY_INFO[type];
     if (!groups.has(group)) continue;
     const needle = c.text.trim();
@@ -111,6 +117,12 @@ export function verifyAiCandidates(
         source,
         reason: sanitizeReason(c.reason, needle) || `Looks like a ${label.toLowerCase()}`,
       };
+      const aiLabel = sanitizeLabel(c.label, needle);
+      if (aiLabel) {
+        finding.label = aiLabel;
+        // The label ("ATM PIN") already says what it is; no extra reason line.
+        if (!c.reason) finding.reason = '';
+      }
       if (accepted.some((k) => overlaps(k, finding))) continue;
       accepted.push(finding);
       out.push(finding);
@@ -120,13 +132,33 @@ export function verifyAiCandidates(
 }
 
 /**
- * Nano has to pick one of a few types, so it sometimes calls an ID code a
- * "name" or "address". A single token with digits is never a name or address.
+ * Nano has to pick one of a few types, so it sometimes calls an ID code an
+ * "address". A single token with digits is never an address.
  */
 function fixAiType(type: EntityType, text: string): EntityType {
-  if ((type === 'PERSON_NAME' || type === 'ADDRESS') && !/\s/.test(text) && /\d/.test(text))
-    return 'ID_NUMBER';
+  if (type === 'ADDRESS' && !/\s/.test(text) && /\d/.test(text)) return 'ID_NUMBER';
   return type;
+}
+
+/**
+ * The model's label is shown in the UI and used in placeholders ([ATM_PIN_1]).
+ * Letters only (no digits, so it can't carry a number), 2–4 words, never the value.
+ */
+export function sanitizeLabel(label: string | undefined, value: string): string | undefined {
+  if (!label) return undefined;
+  const clean = label
+    .replace(/[^\p{L} /-]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 40)
+    .trim();
+  const words = clean.split(' ').filter(Boolean);
+  if (clean.length < 2 || words.length > 5) return undefined;
+  // Letter-only values (a password like "sunshine") could leak through the label.
+  const v = value.toLowerCase();
+  if (v.length >= 3 && clean.toLowerCase().includes(v)) return undefined;
+  if (words.some((w) => w.length >= 4 && v.includes(w.toLowerCase()))) return undefined;
+  return clean.charAt(0).toUpperCase() + clean.slice(1);
 }
 
 /** Model reasons are shown in the UI; make sure they never echo the value. */

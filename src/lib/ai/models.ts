@@ -13,6 +13,7 @@ import {
   EXPLAIN_SYSTEM_PROMPT,
   REWRITE_SYSTEM_PROMPT,
 } from './prompts';
+import { cloudModelName } from './remote-config';
 import { LANGUAGE_OPTIONS } from './status';
 
 const ROUTE_MODE: Record<AssistRoute, InferenceMode> = {
@@ -23,16 +24,15 @@ const ROUTE_MODE: Record<AssistRoute, InferenceMode> = {
   cloud_only: InferenceMode.ONLY_IN_CLOUD,
 };
 
-/** Cloud model for hybrid calls on masked text (Firebase's hybrid default). */
-export const CLOUD_MODEL = 'gemini-3.5-flash-lite';
-
 const systemPrompt = (text: string) => [
   { role: 'system' as const, content: [{ type: 'text' as const, value: text }] },
 ];
 
 const cache = new Map<string, GenerativeModel>();
 
-function model(key: string, build: (ai: ReturnType<typeof getAI>) => GenerativeModel) {
+function model(name: string, build: (ai: ReturnType<typeof getAI>) => GenerativeModel) {
+  // Keyed by the cloud model too, so a Remote Config change takes effect on the next call.
+  const key = `${name}@${cloudModelName()}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const app = getFirebaseApp();
@@ -69,7 +69,7 @@ export const getCloudDetectionModel = () =>
     getGenerativeModel(ai, {
       mode: InferenceMode.ONLY_IN_CLOUD,
       inCloudParams: {
-        model: CLOUD_MODEL,
+        model: cloudModelName(),
         systemInstruction: DETECTION_SYSTEM_PROMPT,
         generationConfig: { responseMimeType: 'application/json', responseSchema: detectionSchema },
       },
@@ -81,7 +81,7 @@ export const getRewriteModel = (route: AssistRoute = 'device_first') =>
   model(`rewrite:${route}`, (ai) =>
     getGenerativeModel(ai, {
       mode: ROUTE_MODE[route],
-      inCloudParams: { model: CLOUD_MODEL, systemInstruction: REWRITE_SYSTEM_PROMPT },
+      inCloudParams: { model: cloudModelName(), systemInstruction: REWRITE_SYSTEM_PROMPT },
       onDeviceParams: {
         createOptions: { ...LANGUAGE_OPTIONS, initialPrompts: systemPrompt(REWRITE_SYSTEM_PROMPT) },
       },
@@ -92,7 +92,7 @@ export const getExplainModel = (route: AssistRoute = 'device_first') =>
   model(`explain:${route}`, (ai) =>
     getGenerativeModel(ai, {
       mode: ROUTE_MODE[route],
-      inCloudParams: { model: CLOUD_MODEL, systemInstruction: EXPLAIN_SYSTEM_PROMPT },
+      inCloudParams: { model: cloudModelName(), systemInstruction: EXPLAIN_SYSTEM_PROMPT },
       onDeviceParams: {
         createOptions: { ...LANGUAGE_OPTIONS, initialPrompts: systemPrompt(EXPLAIN_SYSTEM_PROMPT) },
       },

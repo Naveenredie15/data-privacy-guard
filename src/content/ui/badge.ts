@@ -1,5 +1,5 @@
 import { previewValue } from '@/core/masking';
-import { ENTITY_INFO, type EntityType, type Finding } from '@/core/types';
+import { type EntityType, type Finding, findingLabel } from '@/core/types';
 import { BADGE_CSS, SHIELD_ICON } from './styles';
 
 export type AiCheckState = 'on' | 'off' | 'scanning';
@@ -10,6 +10,10 @@ export interface BadgeState {
   /** Where the last AI check ran; shown in the status line. */
   aiSource?: 'on_device_ai' | 'cloud_ai';
   aiReason?: string;
+  /** Cloud checks: the decoy text the cloud model received. */
+  cloudSaw?: string;
+  /** Duration of the last AI check, ms. */
+  aiMs?: number;
   note?: { kind: 'info' | 'error'; text: string; action?: { label: string; run: () => void } };
 }
 
@@ -19,8 +23,11 @@ export interface BadgeActions {
   maskOne(findings: Finding[]): void;
   ignoreOne(finding: Finding): void;
   ignoreAll(): void;
-  explain(type: EntityType): void;
+  /** `label`: the AI's specific name for the item, if any. */
+  explain(type: EntityType, label?: string): void;
 }
+
+const SAFE_FLASH_MS = 2000;
 
 const SOURCE_LABEL = { rule: 'Rule', on_device_ai: 'On-device AI', cloud_ai: 'Cloud AI' } as const;
 
@@ -37,6 +44,10 @@ export class Badge {
   readonly #actions: BadgeActions;
   #anchor: HTMLElement | null = null;
   #open = false;
+  /** Until when to show the green "Nothing sensitive" pill. */
+  #safeUntil = 0;
+  #safeTimer = 0;
+  #decoyOpen = false;
   #state: BadgeState = { findings: [], aiCheck: 'off' };
   #raf = 0;
 
@@ -66,7 +77,16 @@ export class Badge {
   }
 
   update(state: BadgeState): void {
+    const finishedClean =
+      this.#state.aiCheck === 'scanning' && state.aiCheck === 'on' && state.findings.length === 0;
     this.#state = state;
+    if (state.aiCheck === 'scanning' || state.findings.length > 0) this.#safeUntil = 0;
+    if (finishedClean) {
+      // A short "all clear", so the user knows the check ran and found nothing.
+      this.#safeUntil = Date.now() + SAFE_FLASH_MS;
+      clearTimeout(this.#safeTimer);
+      this.#safeTimer = window.setTimeout(() => this.#render(), SAFE_FLASH_MS + 50);
+    }
     if (state.findings.length === 0 && !state.note) this.#open = false;
     this.#render();
   }
@@ -80,6 +100,7 @@ export class Badge {
     window.removeEventListener('scroll', this.#schedulePosition, { capture: true });
     window.removeEventListener('resize', this.#schedulePosition);
     cancelAnimationFrame(this.#raf);
+    clearTimeout(this.#safeTimer);
     this.#host.remove();
   }
 
@@ -108,11 +129,27 @@ export class Badge {
 
   #render() {
     const { findings, aiCheck, note } = this.#state;
-    const visible = findings.length > 0 || Boolean(note);
+    const scanning = aiCheck === 'scanning';
+    const safe = !scanning && findings.length === 0 && !note && Date.now() < this.#safeUntil;
+    const hasItems = findings.length > 0 || Boolean(note);
+    const visible = hasItems || scanning || safe;
     this.#root.hidden = !visible || !this.#anchor?.isConnected;
     this.#root.replaceChildren();
     if (!visible) return;
     this.#position();
+
+    // Nothing to open yet: a status pill only ("AI checking…" / "Nothing sensitive").
+    if (!hasItems) {
+      const status = el('div', { class: `pill ${safe ? 'safe' : 'scanning'}`, role: 'status' });
+      if (safe) status.append(text('✓ Nothing sensitive'));
+      else
+        status.append(
+          el('span', { class: 'spinner', 'aria-hidden': 'true' }),
+          text('AI checking…'),
+        );
+      this.#root.append(status);
+      return;
+    }
 
     const onlyAi = findings.length > 0 && findings.every((f) => f.source !== 'rule');
     const pill = el('button', { class: `pill${onlyAi ? ' ai' : ''}`, type: 'button' });
@@ -122,6 +159,14 @@ export class Badge {
     pill.append(
       text(groups.length === 1 ? '1 sensitive item' : `${groups.length} sensitive items`),
     );
+    if (scanning) {
+      // Rules already found items; the AI may find more.
+      pill.append(
+        el('span', { class: 'spinner', 'aria-hidden': 'true' }),
+        el('span', { class: 'checking' }, 'checking'),
+      );
+      pill.setAttribute('aria-busy', 'true');
+    }
     pill.addEventListener('click', () => this.#setOpen(!this.#open));
     this.#root.append(pill);
 
@@ -145,13 +190,41 @@ export class Badge {
           ? 'AI check: scanning…'
           : 'AI check off — rules only',
     );
-    if (this.#state.aiReason) status.title = this.#state.aiReason;
+    if (aiCheck === 'on' && this.#state.aiMs !== undefined) {
+      status.append(` · ${(this.#state.aiMs / 1000).toFixed(1)} s`);
+    }
+    if (this.#state.aiReason) {
+      status.title = this.#state.aiReason;
+      // Only explain a cloud pick ("CPU busy (92%)"); on-device needs no reason.
+      if (aiCheck === 'on' && this.#state.aiSource === 'cloud_ai') {
+        status.append(` · ${this.#state.aiReason}`);
+      }
+    }
     head.append(status);
     panel.append(head);
 
     const list = el('ul', { class: 'list' });
     for (const g of groups) list.append(this.#renderItem(g));
     panel.append(list);
+
+    const { cloudSaw } = this.#state;
+    if (aiCheck === 'on' && this.#state.aiSource === 'cloud_ai' && cloudSaw) {
+      const box = el('details', { class: 'decoy' });
+      box.open = this.#decoyOpen;
+      box.addEventListener('toggle', () => {
+        this.#decoyOpen = box.open;
+      });
+      box.append(
+        el('summary', {}, 'What the cloud saw'),
+        el('p', { class: 'decoy-text' }, cloudSaw),
+        el(
+          'p',
+          { class: 'decoy-help' },
+          'Digits are random, capitalised words are fake, IDs and keys are [TYPE]. Your real text stayed here.',
+        ),
+      );
+      panel.append(box);
+    }
 
     if (note) {
       const n = el('div', { class: `note${note.kind === 'error' ? ' error' : ''}` }, note.text);
@@ -179,16 +252,16 @@ export class Badge {
   #renderItem([f, ...rest]: [Finding, ...Finding[]]): HTMLLIElement {
     const all = [f, ...rest];
     const li = el('li', { class: 'item' });
-    const label = el('div', { class: 'label' }, ENTITY_INFO[f.type].label);
+    const label = el('div', { class: 'label' }, findingLabel(f));
     label.append(el('span', { class: `chip ${f.source}` }, SOURCE_LABEL[f.source]));
     const meta = el('div', { class: 'meta' });
     const count = all.length > 1 ? ` ×${all.length}` : '';
     meta.append(
       el('span', { class: 'preview' }, previewValue(f.value)),
-      text(`${count} · ${f.reason} `),
+      text(`${count}${f.reason ? ` · ${f.reason}` : ''} `),
     );
     const why = el('button', { class: 'link', type: 'button' }, 'Why risky?');
-    why.addEventListener('click', () => this.#actions.explain(f.type));
+    why.addEventListener('click', () => this.#actions.explain(f.type, f.label));
     meta.append(why);
 
     const actions = el('div', { class: 'actions' });

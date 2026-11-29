@@ -28,7 +28,6 @@ export const ENTITY_TYPES = [
   'CONNECTION_STRING',
   'SECRET',
   // Context (on-device AI)
-  'PERSON_NAME',
   'ADDRESS',
   'SALARY',
   'MEDICAL',
@@ -50,8 +49,18 @@ export interface Finding {
   /** The sensitive value itself. Keep in memory only — never log or persist. */
   value: string;
   source: FindingSource;
-  /** Short, human-readable explanation. Must never contain the value. */
+  /** Short, human-readable explanation; empty for AI findings with a label. Never contains the value. */
   reason: string;
+  /**
+   * AI findings only: the model's own name for what it found ("ATM PIN",
+   * "Stripe API key"). More specific than `type`. Never contains the value.
+   */
+  label?: string;
+}
+
+/** What to call a finding in the UI: the AI's specific label, else the type's label. */
+export function findingLabel(f: Pick<Finding, 'type' | 'label'>): string {
+  return f.label ?? ENTITY_INFO[f.type].label;
 }
 
 export interface EntityInfo {
@@ -76,7 +85,6 @@ export const ENTITY_INFO: Record<EntityType, EntityInfo> = {
   PRIVATE_KEY: { label: 'Private key', group: 'secret' },
   CONNECTION_STRING: { label: 'Database connection string', group: 'secret' },
   SECRET: { label: 'Password or token', group: 'secret' },
-  PERSON_NAME: { label: 'Person name', group: 'context' },
   ADDRESS: { label: 'Address', group: 'context' },
   SALARY: { label: 'Salary or income', group: 'context' },
   MEDICAL: { label: 'Medical detail', group: 'context' },
@@ -89,7 +97,7 @@ export const GROUP_LABELS: Record<DetectorGroup, string> = {
   financial: 'Financial',
   contact: 'Contact details',
   secret: 'Developer secrets',
-  context: 'Personal context (on-device AI)',
+  context: 'Personal context (AI check)',
 };
 
 export function isEntityType(value: unknown): value is EntityType {

@@ -3,8 +3,8 @@ import { scanWithRules, verifyAiCandidates } from '@/core/engine';
 import { applyReplacements, PlaceholderVault, planReplacements } from '@/core/masking';
 import { safeRewrite } from '@/lib/ai/assist';
 import { detectContext } from '@/lib/ai/detect';
-import { errorMessage } from '@/lib/ai/status';
-import type { InferenceOrigin } from '@/lib/messaging';
+import { errorMessage, readAiStatus } from '@/lib/ai/status';
+import { type InferenceOrigin, sendMessage } from '@/lib/messaging';
 import { settingsItem } from '@/lib/storage';
 import { useStorageItem } from '../hooks';
 import { Card } from './Card';
@@ -15,7 +15,7 @@ export function SafeRewrite() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [preferCloud, setPreferCloud] = useState(false);
-  const aiMode = useStorageItem(settingsItem).aiMode ?? 'on_device';
+  const aiMode = useStorageItem(settingsItem).aiMode ?? 'hybrid';
   const [result, setResult] = useState<Result | null>(null);
 
   const run = async () => {
@@ -24,7 +24,20 @@ export function SafeRewrite() {
     try {
       // 1. Detect: rules on this device, then the AI check where settings say.
       const rules = scanWithRules(text);
-      const ai = await detectContext(text, aiMode);
+      // Hybrid: ask the smart switch whether running Nano is safe right now.
+      let mode = aiMode;
+      let switchSaysCloud = false;
+      let rulesOnly = false;
+      if (aiMode === 'hybrid') {
+        const { state } = await readAiStatus();
+        const preview = await sendMessage('getRoute', { nano: state }).catch(() => null);
+        switchSaysCloud = preview?.decision.where === 'in_cloud';
+        if (switchSaysCloud) mode = 'cloud';
+        rulesOnly = preview?.decision.where === 'rules_only';
+      }
+      const ai = rulesOnly
+        ? ({ ok: false, reason: 'rules only' } as const)
+        : await detectContext(text, mode);
       const aiFindings = ai.ok
         ? verifyAiCandidates(
             text,
@@ -44,8 +57,14 @@ export function SafeRewrite() {
         note: ai.ok ? undefined : 'AI check is off, so only rules were used.',
       });
       // 3. Only the masked text may go to the hybrid model.
+      // Hybrid: when the smart switch says the device is busy, the rewrite goes cloud-first too
+      // (Nano in this side panel is outside the watchdog's reach).
       const route =
-        aiMode === 'cloud' ? 'cloud_only' : preferCloud ? 'cloud_first' : 'device_first';
+        aiMode === 'cloud'
+          ? 'cloud_only'
+          : preferCloud || switchSaysCloud
+            ? 'cloud_first'
+            : 'device_first';
       const res = await safeRewrite(masked, route);
       setResult({
         masked,

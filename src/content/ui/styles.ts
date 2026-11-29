@@ -11,6 +11,12 @@ export const BADGE_CSS = `
   box-shadow: 0 1px 3px rgb(15 23 42 / 0.12);
 }
 .pill.ai { border-color: #fde68a; background: #fffbeb; color: #92400e; }
+.pill.scanning { border-color: #bfdbfe; background: #eff6ff; color: #1e40af; cursor: default; }
+.pill.safe { border-color: #a7f3d0; background: #ecfdf5; color: #047857; cursor: default; }
+.spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: dpg-spin 0.8s linear infinite; flex-shrink: 0; }
+.checking { font-weight: 500; opacity: 0.8; }
+@keyframes dpg-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; border-right-color: currentColor; opacity: 0.6; } }
 .pill:focus-visible, button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 .pill svg { width: 14px; height: 14px; }
 .panel {
@@ -43,6 +49,10 @@ button.primary:hover { background: #1e293b; }
 .foot { display: flex; gap: 6px; justify-content: flex-end; padding: 10px 12px; border-top: 1px solid #f1f5f9; background: #f8fafc; }
 .note { padding: 8px 12px; font-size: 12px; color: #334155; background: #f1f5f9; border-top: 1px solid #e2e8f0; }
 .note.error { background: #fff1f2; color: #9f1239; }
+.decoy { flex-shrink: 0; border-top: 1px solid #e2e8f0; background: #f0f9ff; padding: 6px 12px 8px; }
+.decoy summary { cursor: pointer; font-size: 12px; font-weight: 600; color: #075985; }
+.decoy-text { margin: 6px 0 4px; max-height: 96px; overflow-y: auto; padding: 6px 8px; border-radius: 6px; background: #fff; border: 1px solid #bae6fd; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
+.decoy-help { margin: 0; font-size: 11px; color: #0c4a6e; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 `;
 

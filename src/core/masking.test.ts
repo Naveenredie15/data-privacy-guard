@@ -4,6 +4,7 @@ import {
   applyReplacements,
   findKnownPlaceholders,
   PlaceholderVault,
+  placeholderName,
   planReplacements,
   previewValue,
 } from './masking';
@@ -52,5 +53,20 @@ describe('masking', () => {
   it('previewValue hides most of the value', () => {
     expect(previewValue('2341 2341 2346')).toMatch(/•+2346$/);
     expect(previewValue('abc')).toBe('•••');
+  });
+});
+
+describe('AI labels in placeholders', () => {
+  it('names the placeholder after the AI label, and restores its label', () => {
+    const vault = new PlaceholderVault();
+    expect(vault.placeholderFor('SECRET', '4432', 'ATM PIN')).toBe('[ATM_PIN_1]');
+    expect(vault.placeholderFor('SECRET', '9911', 'ATM PIN')).toBe('[ATM_PIN_2]');
+    expect(vault.placeholderFor('SECRET', 'x1y2z3')).toBe('[SECRET_1]');
+    expect(vault.lookup('[ATM_PIN_1]')).toEqual({
+      value: '4432',
+      type: 'SECRET',
+      label: 'ATM PIN',
+    });
+    expect(placeholderName('Stripe API key')).toBe('STRIPE_API_KEY');
   });
 });

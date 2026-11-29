@@ -59,7 +59,7 @@ Target: #BuildHybridAI 2026 (Firebase AI Logic hybrid inference). Deadline Nov 3
 | Financial | Card number (Luhn), bank account (near words like "account", "a/c"), IFSC, UPI ID | Rules |
 | Contact | Phone (Indian), email | Rules |
 | Developer secrets | API keys (OpenAI, Anthropic, Google, AWS, GitHub, Slack, Stripe), JWTs, private keys, DB connection strings, `password=` / `token=` values | Rules |
-| Context | Person names, addresses, salary, medical details, client or company-confidential details | Nano (English only) |
+| Context | Addresses, salary, medical details, client or company-confidential details | Nano (English only) |
 | Images | Aadhaar, PAN, passbook, ID card photos: numbers, names, face | Nano for document type + OCR for positions (see open question 1) |
 
 ---

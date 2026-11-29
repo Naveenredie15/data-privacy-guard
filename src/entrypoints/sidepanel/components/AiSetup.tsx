@@ -7,19 +7,13 @@ import { type AiMode, settingsItem } from '@/lib/storage';
 import { useStorageItem } from '../hooks';
 import { Card } from './Card';
 import { ModelMemory } from './ModelMemory';
-
-const LABEL: Record<AiStatus['state'], { text: string; tone: string }> = {
-  ready: { text: 'Ready — on-device', tone: 'bg-emerald-100 text-emerald-800' },
-  'needs-download': { text: 'Not downloaded', tone: 'bg-amber-100 text-amber-800' },
-  downloading: { text: 'Downloading…', tone: 'bg-sky-100 text-sky-800' },
-  unavailable: { text: 'Unavailable', tone: 'bg-slate-200 text-slate-700' },
-  'not-configured': { text: 'Not configured', tone: 'bg-slate-200 text-slate-700' },
-};
+import { SmartSwitch } from './SmartSwitch';
 
 export function AiSetup() {
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const mode = settingsMode(useStorageItem(settingsItem).aiMode);
 
   const refresh = useCallback(async () => setStatus(await readAiStatus()), []);
 
@@ -47,23 +41,14 @@ export function AiSetup() {
     }
   };
 
-  const label = status ? LABEL[status.state] : null;
   return (
-    <Card
-      title="On-device AI"
-      action={
-        label && (
-          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${label.tone}`}>
-            {label.text}
-          </span>
-        )
-      }
-    >
+    <Card title="AI check">
       <p className="text-xs text-slate-600">
-        The AI check looks for names, addresses, salary and medical details. Rules for IDs, card
-        numbers and secrets always run on this device, and those values are never sent anywhere.
+        Rules catch IDs, cards and secrets on this device. The AI check adds addresses, salary,
+        health details and odd-format numbers.
       </p>
       <AiModePicker />
+      {mode === 'hybrid' && <SmartSwitch nano={status?.state ?? 'unavailable'} />}
       {status?.state === 'needs-download' && (
         <button
           type="button"
@@ -100,23 +85,25 @@ const MODES: { value: AiMode; label: string; help: string }[] = [
   {
     value: 'on_device',
     label: 'On-device',
-    help: 'Most private. Gemini Nano on this device; if it is missing, rules only.',
+    help: 'Most private. Gemini Nano only; without it, rules only.',
   },
   {
     value: 'hybrid',
     label: 'Hybrid',
-    help: 'Nano when available; otherwise the cloud model checks a decoy copy: random digits, fake names. It never sees your real values.',
+    help: 'Recommended. Nano when your device has room; when it is busy, the cloud checks a decoy copy.',
   },
   {
     value: 'cloud',
     label: 'Cloud',
-    help: 'Saves memory: Nano is never loaded. The cloud model checks a decoy copy (random digits, fake names) and never sees your real values.',
+    help: 'Saves memory. Nano never loads; the cloud checks a decoy copy.',
   },
 ];
 
+const settingsMode = (mode: AiMode | undefined): AiMode => mode ?? 'hybrid';
+
 function AiModePicker() {
   const settings = useStorageItem(settingsItem);
-  const current = settings.aiMode ?? 'on_device';
+  const current = settingsMode(settings.aiMode);
   const help = MODES.find((m) => m.value === current)?.help;
   return (
     <fieldset className="mt-3">

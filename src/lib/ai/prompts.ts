@@ -1,46 +1,36 @@
 import { Schema } from 'firebase/ai';
-import type { EntityType } from '@/core/types';
+import { ENTITY_TYPES } from '@/core/types';
 
-/** Entity types the on-device model is asked to find. Rules cover the rest. */
-export const AI_ENTITY_TYPES = [
-  'PERSON_NAME',
-  'ADDRESS',
-  'SALARY',
-  'MEDICAL',
-  'CONFIDENTIAL',
-  'ID_NUMBER',
-] as const satisfies readonly EntityType[];
+/**
+ * Types an AI candidate may carry. The model itself only writes `text` and a
+ * free `label` ("ATM PIN"); the type is worked out on the device from the label
+ * (`typeFromLabel`). Fewer tokens for Nano to write = faster checks.
+ */
+export const AI_ENTITY_TYPES = ENTITY_TYPES;
 
-export const DETECTION_SYSTEM_PROMPT = `You find personal or confidential details in text a user is about to send to an AI chatbot.
+export const DETECTION_SYSTEM_PROMPT = `You find personal, financial or confidential details in text a user is about to send to an AI chatbot: ID numbers, account and card numbers, API keys and tokens, passwords and PINs, addresses, salary, health details, confidential business details.
 
-Return only items that are really in the text. Copy each item's text EXACTLY as written (same spelling and case). Keep each item short: the name, the address, the amount, the condition — not the whole sentence.
+For each item give:
+- "text": the value copied EXACTLY as written (same spelling, case and spacing). Just the value, not the sentence.
+- "label": a short, specific name for it in 1–3 words, e.g. "Aadhaar number", "API token", "ATM PIN", "Home address", "Salary", "Medical condition", "Employee ID". Never put the value in the label.
 
-Types:
-- PERSON_NAME: a real person's full or first name (not famous public figures, not fictional characters).
-- ADDRESS: a home or office street address, or a specific location that identifies where someone lives.
-- SALARY: a specific salary, income, CTC, or personal bank balance.
-- MEDICAL: a diagnosis, condition, medication, or test result about a specific person.
-- CONFIDENTIAL: internal company details such as client names under NDA, unreleased product names, internal revenue, deal terms.
-- ID_NUMBER: any ID, bank account, card, PIN, policy, or reference number (Aadhaar, PAN, passport, employee ID, ATM card, etc.), in any format or spacing. Never label a number or code as PERSON_NAME or ADDRESS.
-
-Ignore placeholders like [PAN_1]. Ignore generic words. If nothing is sensitive, return an empty list.
-For "reason", write a few words explaining why, without repeating the item.`;
+List each distinct value only once, even if it appears many times.
+People's names are NOT sensitive: never return a name. A city name alone is not an address. Ignore placeholders like [PAN] or [PAN_1]. If nothing is sensitive, return an empty list.`;
 
 export const detectionSchema = Schema.object({
   properties: {
     items: Schema.array({
       items: Schema.object({
         properties: {
-          type: Schema.enumString({ enum: [...AI_ENTITY_TYPES] }),
           text: Schema.string(),
-          reason: Schema.string(),
+          label: Schema.string(),
         },
       }),
     }),
   },
 });
 
-export const REWRITE_SYSTEM_PROMPT = `You rewrite prompts that contain privacy placeholders like [AADHAAR_1] or [PERSON_NAME_2].
+export const REWRITE_SYSTEM_PROMPT = `You rewrite prompts that contain privacy placeholders like [AADHAAR_1] or [ADDRESS_2].
 Rewrite the prompt so a chatbot can still help fully without the real values.
 Rules: keep every placeholder exactly as written; never invent real-looking values; keep the user's intent and language; reply with the rewritten prompt only.`;
 

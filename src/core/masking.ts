@@ -17,22 +17,26 @@ export interface Replacement {
  */
 export class PlaceholderVault {
   readonly #byValue = new Map<string, string>();
-  readonly #byPlaceholder = new Map<string, { value: string; type: EntityType }>();
-  readonly #counters = new Map<EntityType, number>();
+  readonly #byPlaceholder = new Map<string, { value: string; type: EntityType; label?: string }>();
+  readonly #counters = new Map<string, number>();
 
-  /** Returns the placeholder for `value`, creating one if needed. Same value → same placeholder. */
-  placeholderFor(type: EntityType, value: string): string {
+  /**
+   * Returns the placeholder for `value`, creating one if needed. Same value → same placeholder.
+   * `label` (AI findings) names it more precisely: "ATM PIN" → `[ATM_PIN_1]`.
+   */
+  placeholderFor(type: EntityType, value: string, label?: string): string {
     const existing = this.#byValue.get(value);
     if (existing) return existing;
-    const n = (this.#counters.get(type) ?? 0) + 1;
-    this.#counters.set(type, n);
-    const placeholder = `[${type}_${n}]`;
+    const name = (label && placeholderName(label)) || type;
+    const n = (this.#counters.get(name) ?? 0) + 1;
+    this.#counters.set(name, n);
+    const placeholder = `[${name}_${n}]`;
     this.#byValue.set(value, placeholder);
-    this.#byPlaceholder.set(placeholder, { value, type });
+    this.#byPlaceholder.set(placeholder, { value, type, label });
     return placeholder;
   }
 
-  lookup(placeholder: string): { value: string; type: EntityType } | undefined {
+  lookup(placeholder: string): { value: string; type: EntityType; label?: string } | undefined {
     return this.#byPlaceholder.get(placeholder);
   }
 
@@ -47,6 +51,17 @@ export class PlaceholderVault {
   }
 }
 
+/** "ATM PIN" → "ATM_PIN". A–Z and _ only, so it matches `PLACEHOLDER_RE`. */
+export function placeholderName(label: string): string {
+  return label
+    .normalize('NFKD')
+    .toUpperCase()
+    .replace(/[^A-Z]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 24)
+    .replace(/_+$/, '');
+}
+
 /** Plans replacements for `findings`, sorted by start offset. */
 export function planReplacements(
   findings: readonly Finding[],
@@ -57,7 +72,7 @@ export function planReplacements(
     .map((f) => ({
       start: f.start,
       end: f.end,
-      placeholder: vault.placeholderFor(f.type, f.value),
+      placeholder: vault.placeholderFor(f.type, f.value, f.label),
     }));
 }
 

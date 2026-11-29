@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLES } from '../../tests/fixtures/samples';
-import { resolveOverlaps, scanWithRules, verifyAiCandidates } from './engine';
+import { resolveOverlaps, sanitizeLabel, scanWithRules, verifyAiCandidates } from './engine';
 import type { Finding } from './types';
 
 describe('scanWithRules — labelled samples', () => {
@@ -59,13 +59,13 @@ describe('verifyAiCandidates', () => {
   const text = 'Meera Iyer from Chennai has diabetes. Meera earns 18 LPA.';
 
   it('locates every occurrence of a verified item', () => {
-    const out = verifyAiCandidates(text, [{ type: 'PERSON_NAME', text: 'Meera Iyer' }], []);
+    const out = verifyAiCandidates(text, [{ type: 'MEDICAL', text: 'diabetes' }], []);
     expect(out).toHaveLength(1);
-    expect(text.slice(out[0]?.start, out[0]?.end)).toBe('Meera Iyer');
+    expect(text.slice(out[0]?.start, out[0]?.end)).toBe('diabetes');
     expect(out[0]?.source).toBe('on_device_ai');
   });
 
-  it('turns a digit code labelled as name/address into ID_NUMBER', () => {
+  it('turns a digit code labelled as address into ID_NUMBER', () => {
     const t = 'other pan is 2345678910 at 12 MG Road';
     const out = verifyAiCandidates(
       t,
@@ -93,12 +93,49 @@ describe('verifyAiCandidates', () => {
     const out = verifyAiCandidates(
       text,
       [
-        { type: 'PERSON_NAME', text: 'Rahul Sharma' },
+        { type: 'MEDICAL', text: 'asthma' },
         { type: 'NOT_A_TYPE', text: 'Chennai' },
+        // Names are not sensitive: a name label is an unknown type and is dropped.
+        { type: 'PERSON_NAME', text: 'Meera Iyer' },
       ],
       [],
     );
     expect(out).toEqual([]);
+  });
+
+  it('keeps the AI label (API token filed as API_KEY, not a number)', () => {
+    const t = 'use token tok_live_9f8e7d6c5b4a in the header';
+    const out = verifyAiCandidates(
+      t,
+      [{ type: 'API_KEY', text: 'tok_live_9f8e7d6c5b4a', label: 'payment API token' }],
+      [],
+    );
+    expect(out[0]).toMatchObject({ type: 'API_KEY', group: 'secret', label: 'Payment API token' });
+  });
+
+  it('works out the type from the label when the model sends none', () => {
+    const t = 'my api token is x7k2m9q4r8t1v5 and I live at Flat 4B, MG Road';
+    const out = verifyAiCandidates(
+      t,
+      [
+        { text: 'x7k2m9q4r8t1v5', label: 'API token' },
+        { text: 'Flat 4B, MG Road', label: 'Home address' },
+        { text: 'nowhere', label: 'Home address' },
+        { text: 'MG Road' }, // no type and no label: dropped
+      ],
+      [],
+    );
+    expect(out.map((f) => [f.type, f.label])).toEqual([
+      ['API_KEY', 'API token'],
+      ['ADDRESS', 'Home address'],
+    ]);
+  });
+
+  it('drops labels that carry digits or the value itself', () => {
+    expect(sanitizeLabel('ATM PIN 4432', '4432')).toBe('ATM PIN');
+    expect(sanitizeLabel('password sunshine', 'sunshine')).toBeUndefined();
+    expect(sanitizeLabel('a very long label with far too many words', 'x')).toBeUndefined();
+    expect(sanitizeLabel(undefined, 'x')).toBeUndefined();
   });
 
   it('never overrides rule findings', () => {

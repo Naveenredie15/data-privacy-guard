@@ -1,15 +1,20 @@
 import { ENTITY_INFO } from '@/core/types';
-import { eventsItem, ledgerItem } from '@/lib/storage';
+import { sendMessage } from '@/lib/messaging';
+import { eventsItem, ledgerItem, MAX_EVENTS } from '@/lib/storage';
 import { useStorageItem } from '../hooks';
 import { Card } from './Card';
 
 function Stat({ value, label, accent }: { value: number; label: string; accent?: boolean }) {
   return (
-    <div className={`rounded-lg p-3 ${accent ? 'bg-emerald-50' : 'bg-slate-50'}`}>
-      <div className={`text-xl font-semibold tabular-nums ${accent ? 'text-emerald-700' : ''}`}>
+    <div
+      className={`flex items-baseline gap-1.5 rounded-lg px-3 py-2 ${accent ? 'bg-emerald-50' : 'bg-slate-50'}`}
+    >
+      <span className={`text-lg font-semibold tabular-nums ${accent ? 'text-emerald-700' : ''}`}>
         {value}
-      </div>
-      <div className="text-xs text-slate-600">{label}</div>
+      </span>
+      <span className="truncate text-xs text-slate-600" title={label}>
+        {label}
+      </span>
     </div>
   );
 }
@@ -28,15 +33,15 @@ export function Ledger() {
       </div>
       {cloudScans === 0 ? (
         <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-          <strong>0 raw values sent to the cloud.</strong> Detection ran on this device, and cloud
-          requests are refused in code if the text still contains raw values
-          {ledger.cloudCallsBlocked > 0 ? ` (${ledger.cloudCallsBlocked} refused so far)` : ''}.
+          <strong>0 real values sent to the cloud.</strong> Cloud requests are blocked if any raw
+          value remains
+          {ledger.cloudCallsBlocked > 0 ? ` (${ledger.cloudCallsBlocked} blocked so far)` : ''}.
         </p>
       ) : (
         <p className="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900">
-          <strong>0 real values sent to the cloud.</strong> {cloudScans} AI check
-          {cloudScans === 1 ? '' : 's'} ran in the cloud on a decoy copy: digits randomised, names
-          and places swapped for fakes. The real text never left this device.
+          <strong>0 real values sent to the cloud.</strong> {cloudScans} cloud check
+          {cloudScans === 1 ? '' : 's'} saw only a decoy copy: random digits, and random letters for
+          capitalised words.
         </p>
       )}
     </Card>
@@ -48,7 +53,20 @@ const ACTION_LABEL = { detected: 'caught', masked: 'masked', restored: 'restored
 export function RecentEvents() {
   const events = useStorageItem(eventsItem);
   return (
-    <Card title="Recent events">
+    <Card
+      title="Recent events"
+      action={
+        events.length > 0 && (
+          <button
+            type="button"
+            onClick={() => void sendMessage('clearEvents')}
+            className="rounded-md px-2 py-0.5 text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+          >
+            Clear
+          </button>
+        )
+      }
+    >
       {events.length === 0 ? (
         <p className="text-xs text-slate-500">Nothing yet. Events show types only, never values.</p>
       ) : (
@@ -64,6 +82,7 @@ export function RecentEvents() {
               </time>
             </li>
           ))}
+          <li className="pt-1 text-slate-400">Keeps the last {MAX_EVENTS}.</li>
         </ul>
       )}
     </Card>

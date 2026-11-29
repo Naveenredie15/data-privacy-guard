@@ -1,5 +1,5 @@
 import { findKnownPlaceholders, type PlaceholderVault } from '@/core/masking';
-import { ENTITY_INFO, type EntityType } from '@/core/types';
+import { type EntityType, findingLabel } from '@/core/types';
 
 export type RestoreCounts = Partial<Record<EntityType, number>>;
 
@@ -86,7 +86,7 @@ export class ReplyRestorer {
         if (!info) continue;
         const tail = node.splitText(m.start);
         tail.data = tail.data.slice(m.end - m.start);
-        node.after(this.#reveal(m.placeholder, info.value, ENTITY_INFO[info.type].label), tail);
+        node.after(this.#reveal(m.placeholder, info.value, findingLabel(info)), tail);
         counts[info.type] = (counts[info.type] ?? 0) + 1;
       }
     }

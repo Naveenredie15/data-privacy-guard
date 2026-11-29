@@ -1,5 +1,5 @@
 import { InferenceSource } from 'firebase/ai';
-import { scanWithRules } from '@/core/engine';
+import { sanitizeLabel, scanWithRules } from '@/core/engine';
 import type { EntityType } from '@/core/types';
 import { ENTITY_INFO } from '@/core/types';
 import { type AssistRoute, type InferenceOrigin, sendMessage } from '@/lib/messaging';
@@ -53,12 +53,16 @@ export async function safeRewrite(
   return { text: result.response.text().trim(), source };
 }
 
-/** Explains why a data type is sensitive. Only the type label is sent. */
+/**
+ * Explains why a data type is sensitive. Only the kind of data is sent: the
+ * AI's label ("ATM PIN", letters only, re-checked here) or the type's label.
+ */
 export async function explainRisk(
   type: EntityType,
   route: AssistRoute = 'device_first',
+  label?: string,
 ): Promise<AssistResult> {
-  const prompt = `Kind of data: ${ENTITY_INFO[type].label}`;
+  const prompt = `Kind of data: ${sanitizeLabel(label, '') ?? ENTITY_INFO[type].label}`;
   assertMasked(prompt);
   const result = await getExplainModel(route).generateContent(prompt);
   const source = result.response.inferenceSource ?? InferenceSource.IN_CLOUD;

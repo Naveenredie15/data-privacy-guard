@@ -1,5 +1,6 @@
 import { storage } from 'wxt/utils/storage';
 import { DETECTOR_GROUPS, type DetectorGroup, type EntityType } from '@/core/types';
+import { DEFAULT_LIMITS, type Limits } from '@/lib/ai/router';
 
 /**
  * Persistent state. Privacy rule: nothing here may contain a sensitive value.
@@ -9,15 +10,16 @@ import { DETECTOR_GROUPS, type DetectorGroup, type EntityType } from '@/core/typ
 /**
  * Where the AI context check runs. It sees the user's text with IDs, cards and
  * keys already replaced by placeholders (rules run first, always on-device).
- * - on_device: Gemini Nano only; if missing, rules only (default, most private).
- * - hybrid: Nano when available, else the cloud model.
+ * - on_device: Gemini Nano only; if missing, rules only (most private).
+ * - hybrid (default): a smart switch picks per check — Nano when the device has
+ *   room, the cloud (decoy copy) when Nano is missing or the device is busy.
  * - cloud: always the cloud model; Nano is never loaded (saves memory).
  */
 export type AiMode = 'on_device' | 'hybrid' | 'cloud';
 
 export interface Settings {
   enabled: boolean;
-  /** Missing in settings saved before this option existed → `on_device`. */
+  /** Missing in settings saved before this option existed → `hybrid`. */
   aiMode?: AiMode;
   groups: Record<DetectorGroup, boolean>;
   /** Tier 2 origin match patterns the user turned on, e.g. `https://github.com/*`. */
@@ -26,7 +28,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   enabled: true,
-  aiMode: 'on_device',
+  aiMode: 'hybrid',
   groups: Object.fromEntries(DETECTOR_GROUPS.map((g) => [g, true])) as Record<
     DetectorGroup,
     boolean
@@ -90,5 +92,19 @@ export const MAX_EVENTS = 50;
 
 export const eventsItem = storage.defineItem<PrivacyEvent[]>('local:events', {
   fallback: [],
+  version: 1,
+});
+
+/** Smart-switch thresholds and cloud model, from Firebase Remote Config. No user data. */
+export interface Tuning {
+  limits: Limits;
+  cloudModel: string;
+  /** `remote`: at least one value came from the Firebase console. */
+  source: 'default' | 'remote';
+  fetchedAt?: number;
+}
+
+export const tuningItem = storage.defineItem<Tuning>('local:tuning', {
+  fallback: { limits: DEFAULT_LIMITS, cloudModel: 'gemini-3.5-flash-lite', source: 'default' },
   version: 1,
 });

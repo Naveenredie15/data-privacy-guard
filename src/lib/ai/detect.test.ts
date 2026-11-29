@@ -4,10 +4,10 @@ import { parseDetectionResponse, scrubRuleValues } from './detect';
 describe('parseDetectionResponse', () => {
   it('accepts valid model output', () => {
     const raw = JSON.stringify({
-      items: [{ type: 'PERSON_NAME', text: 'Meera', reason: 'a name' }],
+      items: [{ type: 'MEDICAL', text: 'diabetes', reason: 'a condition' }],
     });
     expect(parseDetectionResponse(raw)).toEqual([
-      { type: 'PERSON_NAME', text: 'Meera', reason: 'a name' },
+      { type: 'MEDICAL', text: 'diabetes', reason: 'a condition' },
     ]);
   });
 
@@ -15,7 +15,7 @@ describe('parseDetectionResponse', () => {
     expect(parseDetectionResponse('not json')).toEqual([]);
     expect(parseDetectionResponse('{"items": "x"}')).toEqual([]);
     expect(
-      parseDetectionResponse(JSON.stringify({ items: [{ type: 'AADHAAR', text: '1' }] })),
+      parseDetectionResponse(JSON.stringify({ items: [{ type: 'PERSON_NAME', text: '1' }] })),
     ).toEqual([]);
   });
 });

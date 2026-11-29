@@ -59,7 +59,7 @@ export function makeDecoy(text: string, rand: RandomInt = secureRandomInt): Deco
       fake = pseudoWord(word.length, rand);
       if (fake !== word && !used.has(fake)) break;
     }
-    // Keep the case pattern (Meera → Rasoi, MEERA → RASOI).
+    // Keep the case pattern (Pune → Raso, PUNE → RASO).
     fake = [...fake]
       .map((ch, i) => (word[i] === word[i]?.toUpperCase() ? ch.toUpperCase() : ch))
       .join('');

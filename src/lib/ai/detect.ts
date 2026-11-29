@@ -15,8 +15,10 @@ const responseSchema = z.object({
   items: z
     .array(
       z.object({
-        type: z.enum(AI_ENTITY_TYPES),
+        // Optional: the model now writes only text + label; the type comes from the label.
+        type: z.enum(AI_ENTITY_TYPES).optional(),
         text: z.string().max(300),
+        label: z.string().max(80).optional(),
         reason: z.string().max(300).optional(),
       }),
     )
@@ -36,6 +38,7 @@ export function parseDetectionResponse(raw: string): AiCandidate[] {
 const MAX_CHUNKS = 8;
 const CHUNK_TIMEOUT_MS = 30_000;
 const CACHE_LIMIT = 200;
+const MAX_DECOY_PREVIEW = 2000;
 
 /** chunk text → candidates. In memory only; cleared when the offscreen document closes. */
 const chunkCache = new Map<string, AiCandidate[]>();
@@ -48,7 +51,7 @@ let queue: Promise<unknown> = Promise.resolve();
  * - cloud: the cloud model only; Nano is never loaded.
  * Before any cloud call: rule-detected values (IDs, cards, keys) become `[TYPE]`
  * placeholders (refused if any remain), then the rest becomes a same-shape
- * decoy (`makeDecoy`): random digits, fake names. The cloud marks spans in the
+ * decoy (`makeDecoy`): random digits, made-up capitalised words. The cloud marks spans in the
  * decoy; we map them back to the real text here, on the device.
  */
 export async function detectContext(
@@ -59,7 +62,7 @@ export async function detectContext(
     const status = await readAiStatus();
     if (status.state === 'ready') {
       const local = await runChunks(text, 'on_device');
-      if (local.ok || mode === 'on_device') return local;
+      if (local.ok || mode === 'on_device' || local.superseded) return local;
       // hybrid: Nano failed at runtime (e.g. out of memory) → cloud below.
     } else if (mode === 'on_device') {
       return { ok: false, reason: `on-device AI ${status.state}`, notSetUp: true };
@@ -79,6 +82,8 @@ export async function detectContext(
   if (!res.ok) return res;
   return {
     ...res,
+    // Shown to the user as "What the cloud saw". Contains no real values.
+    decoy: decoy.text.slice(0, MAX_DECOY_PREVIEW),
     candidates: res.candidates.flatMap((c) =>
       decoy.originalsOf(c.text).map((original) => ({ ...c, text: original })),
     ),
@@ -95,26 +100,37 @@ export function scrubRuleValues(text: string): string {
   return scrubbed;
 }
 
+/** Bumped by every on-device check; queued chunks of older checks are skipped. */
+let generation = 0;
+
+class SupersededError extends Error {}
+
 async function runChunks(text: string, where: InferenceOrigin): Promise<AiDetectResult> {
   const chunks = chunkText(text).slice(0, MAX_CHUNKS);
   const candidates: AiCandidate[] = [];
+  const gen = where === 'on_device' ? ++generation : generation;
   try {
     for (const chunk of chunks) {
-      candidates.push(...(await detectChunk(chunk, where)));
+      candidates.push(...(await detectChunk(chunk, where, gen)));
     }
     return { ok: true, candidates, source: where };
   } catch (error) {
+    if (error instanceof SupersededError) {
+      return { ok: false, reason: 'replaced by a newer check', superseded: true };
+    }
     return { ok: false, reason: errorMessage(error) };
   }
 }
 
-function detectChunk(chunk: string, where: InferenceOrigin): Promise<AiCandidate[]> {
+function detectChunk(chunk: string, where: InferenceOrigin, gen: number): Promise<AiCandidate[]> {
   // Cloud chunks are random decoys, so caching them would never hit.
   const key = `${where}:${chunk}`;
   const cached = where === 'on_device' ? chunkCache.get(key) : undefined;
   if (cached) return Promise.resolve(cached);
 
   const call = async () => {
+    // The user kept typing: don't spend Nano's time on text that is already out of date.
+    if (where === 'on_device' && gen !== generation) throw new SupersededError();
     if (where === 'on_device') markNanoUsed();
     const model = where === 'on_device' ? getDetectionModel() : getCloudDetectionModel();
     const result = await withTimeout(

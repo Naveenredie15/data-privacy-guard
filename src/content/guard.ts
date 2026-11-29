@@ -4,6 +4,7 @@ import type { DetectorGroup, EntityType, Finding } from '@/core/types';
 import { ENTITY_INFO } from '@/core/types';
 import { type LedgerUpdate, sendMessage } from '@/lib/messaging';
 import type { SiteAdapter } from '@/lib/sites';
+import { isSafeDeletion, type Span } from './edit-reuse';
 import { type EditorHandle, resolveEditor } from './editor';
 import { clearHighlights, highlightFindings } from './highlighter';
 import { ReplyRestorer } from './restorer';
@@ -11,11 +12,20 @@ import { findSendButton, sendButtonFromEvent } from './send-button';
 import { type AiCheckState, Badge, type BadgeState } from './ui/badge';
 
 const RULE_DEBOUNCE_MS = 60;
-const AI_DEBOUNCE_MS = 900;
+const AI_DEBOUNCE_MS = 700;
+/** Longer pause when the last check ran in the cloud: fewer calls while typing a lot. */
+const CLOUD_DEBOUNCE_MS = 1500;
 const MIN_AI_WORDS = 3;
 const POLL_MS = 1000;
 /** Safety cap on a held send; the model itself times out sooner per chunk. */
 const SEND_HOLD_MAX_MS = 60_000;
+
+/**
+ * False once the extension was reloaded or updated while this tab stayed open:
+ * this script is orphaned and can't reach the extension any more. Rules,
+ * underlines and masking still work here; the AI check doesn't.
+ */
+const extensionAlive = () => typeof chrome !== 'undefined' && Boolean(chrome.runtime?.id);
 
 export interface GuardOptions {
   site: string;
@@ -47,9 +57,17 @@ export class ComposerGuard {
   /** Where the last successful AI check ran. */
   #aiSource: 'on_device_ai' | 'cloud_ai' = 'on_device_ai';
   #aiReason = '';
+  /** Cloud checks: the decoy the cloud received, for "What the cloud saw". */
+  #aiDecoy: string | undefined;
+  /** How long the last successful AI check took. */
+  #aiMs: number | undefined;
   #aiSeq = 0;
   /** Text the last *successful* on-device check covered. */
   #aiCheckedText: string | null = null;
+  /** Rule + AI findings (offsets) in `#aiCheckedText`, to tell whether an edit cut one. */
+  #aiCheckedSpans: Span[] = [];
+  /** After Mask: the text we expect next. It counts as checked (placeholders carry no info). */
+  #maskExpected: { from: string; to: string } | null = null;
   /** Nano isn't installed/configured: the badge says "rules only"; don't hold sends. */
   #aiNotSetUp = false;
   /** The running on-device check, so a held send can wait for it instead of restarting. */
@@ -84,7 +102,7 @@ export class ComposerGuard {
         for (const f of this.#visible()) this.#ignored.add(f.value);
         this.#render();
       },
-      explain: (type) => void this.#explain(type),
+      explain: (type, label) => void this.#explain(type, label),
     });
     this.#restorer = opts.adapter
       ? new ReplyRestorer(this.#vault, opts.adapter.replySelectors, (counts) =>
@@ -123,6 +141,7 @@ export class ComposerGuard {
   setGroups(groups: ReadonlySet<DetectorGroup>): void {
     this.#groups = groups;
     this.#aiCandidates = [];
+    this.#forgetCheck();
     this.#scanRules();
     this.#scheduleAi();
   }
@@ -154,9 +173,11 @@ export class ComposerGuard {
     this.#rules = [];
     this.#ai = [];
     this.#aiCandidates = [];
+    this.#forgetCheck();
     this.#ignored.clear();
     this.#note = undefined;
     this.#badge.attach(editor.el);
+    this.#prewarm();
     if (editor.kind === 'content-editable') {
       this.#editorObserver = new MutationObserver(() => this.#onChange());
       this.#editorObserver.observe(editor.el, {
@@ -166,6 +187,15 @@ export class ComposerGuard {
       });
     }
     this.#onChange();
+  }
+
+  #lastPrewarm = 0;
+
+  /** Ask the background to load Nano now, so the first check doesn't wait for it. */
+  #prewarm() {
+    if (!extensionAlive() || Date.now() - this.#lastPrewarm < 60_000) return;
+    this.#lastPrewarm = Date.now();
+    void sendMessage('prewarm').catch(() => undefined);
   }
 
   #onChange() {
@@ -206,7 +236,9 @@ export class ComposerGuard {
       this.#aiReason = 'Personal context detection is turned off';
       return;
     }
-    this.#aiTimer = window.setTimeout(() => void this.#scanAi(), AI_DEBOUNCE_MS);
+    const wait =
+      this.#aiCheck === 'on' && this.#aiSource === 'cloud_ai' ? CLOUD_DEBOUNCE_MS : AI_DEBOUNCE_MS;
+    this.#aiTimer = window.setTimeout(() => void this.#scanAi(), wait);
   }
 
   #scanAi(): Promise<void> {
@@ -220,6 +252,19 @@ export class ComposerGuard {
 
   async #runAi(text: string) {
     if (text.trim().split(/\s+/).length < MIN_AI_WORDS) return;
+    if (!extensionAlive()) {
+      this.#orphaned();
+      return;
+    }
+    if (this.#canReuseCheck(text)) {
+      // Only deleted whole words, or masked: nothing new to find. No model call.
+      ++this.#aiSeq; // and ignore any older check still running
+      this.#markChecked(text);
+      this.#aiCheck = 'on';
+      this.#aiMs = undefined;
+      this.#render();
+      return;
+    }
     const seq = ++this.#aiSeq;
     // Send the model text with rule findings already replaced: less noise, and
     // the model never needs to see IDs or secrets at all.
@@ -233,20 +278,29 @@ export class ComposerGuard {
     try {
       result = await sendMessage('detectContext', { text: scrubbed });
     } catch (error) {
+      if (!extensionAlive()) {
+        this.#orphaned();
+        return;
+      }
       result = { ok: false, reason: error instanceof Error ? error.message : 'extension error' };
     }
     if (seq !== this.#aiSeq) return; // a newer scan superseded this one
     this.#aiNotSetUp = !result.ok && result.notSetUp === true;
-    if (result.ok) this.#aiCheckedText = text;
     if (result.ok) {
       this.#aiCheck = 'on';
       this.#aiSource = result.source === 'in_cloud' ? 'cloud_ai' : 'on_device_ai';
-      this.#aiReason = '';
+      // Hybrid: why the smart switch picked this side (e.g. "CPU busy (92%)").
+      this.#aiReason = result.route ?? '';
+      this.#aiMs = result.ms;
+      this.#aiDecoy = result.source === 'in_cloud' ? result.decoy : undefined;
       this.#aiCandidates = result.candidates;
+      this.#markChecked(text);
     } else {
+      this.#forgetCheck();
       // Fail closed: no cloud fallback, rules keep running.
       this.#aiCheck = 'off';
       this.#aiReason = result.reason;
+      this.#aiDecoy = undefined;
       this.#aiCandidates = [];
     }
     this.#ai = verifyAiCandidates(
@@ -258,6 +312,47 @@ export class ComposerGuard {
     );
     this.#render();
     this.#scheduleCount();
+  }
+
+  /**
+   * The last successful check still covers `text` when the user only deleted
+   * whole words (no word cut or joined, no flagged value cut in part), or only
+   * masked. See `isSafeDeletion` for the edge cases.
+   */
+  #canReuseCheck(text: string): boolean {
+    const prev = this.#aiCheckedText;
+    if (prev === null || prev === text) return prev === text;
+    const mask = this.#maskExpected;
+    if (mask && mask.from === prev && mask.to === text) return true;
+    return isSafeDeletion(prev, text, this.#aiCheckedSpans);
+  }
+
+  /** Records `text` as checked, with where its findings sit (for the next edit). */
+  #markChecked(text: string) {
+    const rules = scanWithRules(text, { groups: this.#groups });
+    const ai = verifyAiCandidates(text, this.#aiCandidates, rules, this.#groups, this.#aiSource);
+    this.#aiCheckedText = text;
+    this.#aiCheckedSpans = [...rules, ...ai].map(({ start, end }) => ({ start, end }));
+    this.#maskExpected = null;
+  }
+
+  #forgetCheck() {
+    this.#aiCheckedText = null;
+    this.#aiCheckedSpans = [];
+    this.#maskExpected = null;
+  }
+
+  /** Extension updated under this tab: rules only, never hold a send, ask for a refresh. */
+  #orphaned() {
+    this.#aiNotSetUp = true;
+    this.#aiCheck = 'off';
+    this.#aiReason = 'extension was updated';
+    this.#aiCandidates = [];
+    this.#note = {
+      kind: 'info',
+      text: 'Data Privacy Guard was updated. Refresh this page to turn the AI check back on.',
+    };
+    this.#render();
   }
 
   #onMessageCleared() {
@@ -322,7 +417,7 @@ export class ComposerGuard {
 
   /** True until the on-device model has finished checking exactly this text. */
   #aiPendingFor(text: string): boolean {
-    if (!this.#groups.has('context') || this.#aiNotSetUp) return false;
+    if (!this.#groups.has('context') || this.#aiNotSetUp || !extensionAlive()) return false;
     if (text.trim().split(/\s+/).length < MIN_AI_WORDS) return false;
     return this.#aiCheckedText !== text && this.#sendAnywayText !== text;
   }
@@ -399,6 +494,13 @@ export class ComposerGuard {
     if (ok) {
       this.#note = undefined;
       this.#record('masked', countTypes(findings));
+      // If the text was checked, its masked version is checked too: Enter sends right away.
+      if (this.#aiCheckedText === this.#text) {
+        this.#maskExpected = {
+          from: this.#text,
+          to: applyReplacements(this.#text, replacements),
+        };
+      }
     } else {
       const masked = applyReplacements(this.#text, replacements);
       this.#note = {
@@ -421,14 +523,14 @@ export class ComposerGuard {
     this.#scanRules();
   }
 
-  async #explain(type: EntityType) {
+  async #explain(type: EntityType, label?: string) {
     this.#note = {
       kind: 'info',
-      text: `Why is a ${ENTITY_INFO[type].label.toLowerCase()} risky? Thinking…`,
+      text: `Why is a ${(label ?? ENTITY_INFO[type].label).toLowerCase()} risky? Thinking…`,
     };
     this.#render();
     try {
-      const res = await sendMessage('explainRisk', { type });
+      const res = await sendMessage('explainRisk', { type, label });
       this.#note = res.ok
         ? {
             kind: 'info',
@@ -453,6 +555,8 @@ export class ComposerGuard {
       aiCheck: this.#aiCheck,
       aiSource: this.#aiSource,
       aiReason: this.#aiReason,
+      cloudSaw: this.#aiDecoy,
+      aiMs: this.#aiMs,
       note: this.#note,
     });
     if (visible.length !== this.#lastBadgeCount) {

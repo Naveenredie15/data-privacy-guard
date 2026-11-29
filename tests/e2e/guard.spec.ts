@@ -96,3 +96,24 @@ test('a fast click on send is held once, not sent twice', async ({ context }) =>
   await page.waitForTimeout(500);
   await expect(reply).toHaveCount(1);
 });
+
+test('try-it page: sample → mask all → send → reply restores values on screen only', async ({
+  context,
+}) => {
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+  const extensionId = new URL(worker.url()).host;
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/welcome.html`);
+
+  await page.getByRole('button', { name: 'Tax help', exact: true }).click();
+  const pill = page.getByRole('button', { name: /5 sensitive items/ });
+  await expect(pill).toBeVisible();
+  await pill.click();
+  await page.getByRole('button', { name: 'Mask all' }).click();
+  await expect(page.getByRole('textbox', { name: 'Message' })).toContainText('[PAN_1]');
+
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const reply = page.locator('[data-demo-reply]');
+  await expect(reply.locator('[data-dpg-reveal]')).toHaveCount(5);
+  expect(await reply.evaluate((el) => el.textContent)).not.toContain('ABCPE1234F');
+});
