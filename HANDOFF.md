@@ -15,7 +15,7 @@ Written Nov 29, 2026. **Deadline: Nov 30, 2026, 2:00pm PST** (#BuildHybridAI).
 | App Check | Debug-token path only, **never run** |
 | Tier 2 sites (runtime content-script registration) | Written, **not tested** |
 | Images | Not started (deferred) |
-| Git | `git init` done, **nothing committed** |
+| Git | Public repo pushed, CI green |
 
 ## Run it
 
@@ -33,9 +33,9 @@ Load: `chrome://extensions` → Developer mode → Load unpacked → `.output/ch
 ## Next steps (in order)
 
 ### 1. Cleanup (5 min)
-- [ ] Delete `tests/e2e/debug.spec.ts` (leftover debug file; source of the only lint warnings).
-- [ ] Replace `OWNER` in `package.json` and `.github/ISSUE_TEMPLATE/config.yml` with the GitHub org/user.
-- [ ] First commit, create the public GitHub repo, push. Check CI goes green.
+- [x] Delete `tests/e2e/debug.spec.ts` (leftover debug file; source of the only lint warnings).
+- [x] Replace `OWNER` in `package.json` and `.github/ISSUE_TEMPLATE/config.yml` with the GitHub org/user.
+- [x] First commit, create the public GitHub repo, push. Check CI goes green. → https://github.com/Naveenredie15/data-privacy-guard
 
 ### 2. Firebase + Nano (blocking for the hackathon, ~45 min)
 - [ ] Create a Firebase project → add Web app → copy config into `.env.local` (from `.env.example`).
