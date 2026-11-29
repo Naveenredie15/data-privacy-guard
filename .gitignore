@@ -11,3 +11,6 @@ coverage/
 web-ext.config.ts
 test-results/
 playwright-report/
+
+# Local session handoff notes
+HANDOFF.md
