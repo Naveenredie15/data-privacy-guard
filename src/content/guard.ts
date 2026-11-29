@@ -14,8 +14,8 @@ const RULE_DEBOUNCE_MS = 60;
 const AI_DEBOUNCE_MS = 900;
 const MIN_AI_WORDS = 3;
 const POLL_MS = 1000;
-/** Longest a send is held while the on-device check finishes. */
-const SEND_HOLD_MS = 3000;
+/** Safety cap on a held send; the model itself times out sooner per chunk. */
+const SEND_HOLD_MAX_MS = 60_000;
 
 export interface GuardOptions {
   site: string;
@@ -46,10 +46,14 @@ export class ComposerGuard {
   #aiCheck: AiCheckState = 'off';
   #aiReason = '';
   #aiSeq = 0;
-  /** Text the last finished AI check covered (success or failure). */
+  /** Text the last *successful* on-device check covered. */
   #aiCheckedText: string | null = null;
-  /** Last AI check failed (no Nano): don't hold sends for it. */
-  #aiUnavailable = false;
+  /** Nano isn't installed/configured: the badge says "rules only"; don't hold sends. */
+  #aiNotSetUp = false;
+  /** The running on-device check, so a held send can wait for it instead of restarting. */
+  #aiInflight: { text: string; done: Promise<void> } | null = null;
+  /** Text the user chose to send after the on-device check failed. */
+  #sendAnywayText: string | null = null;
   #holding = false;
   /** Lets our own replayed send through the interceptors. */
   #bypass = false;
@@ -197,8 +201,16 @@ export class ComposerGuard {
     this.#aiTimer = window.setTimeout(() => void this.#scanAi(), AI_DEBOUNCE_MS);
   }
 
-  async #scanAi() {
+  #scanAi(): Promise<void> {
     const text = this.#text;
+    const done = this.#runAi(text).finally(() => {
+      if (this.#aiInflight?.done === done) this.#aiInflight = null;
+    });
+    this.#aiInflight = { text, done };
+    return done;
+  }
+
+  async #runAi(text: string) {
     if (text.trim().split(/\s+/).length < MIN_AI_WORDS) return;
     const seq = ++this.#aiSeq;
     // Send the model text with rule findings already replaced: less noise, and
@@ -216,8 +228,8 @@ export class ComposerGuard {
       result = { ok: false, reason: error instanceof Error ? error.message : 'extension error' };
     }
     if (seq !== this.#aiSeq) return; // a newer scan superseded this one
-    this.#aiCheckedText = text;
-    this.#aiUnavailable = !result.ok;
+    this.#aiNotSetUp = !result.ok && result.notSetUp === true;
+    if (result.ok) this.#aiCheckedText = text;
     if (result.ok) {
       this.#aiCheck = 'on';
       this.#aiReason = '';
@@ -237,6 +249,7 @@ export class ComposerGuard {
     this.#ignored.clear();
     this.#counted.clear();
     this.#aiCandidates = [];
+    this.#sendAnywayText = null;
     this.#note = undefined;
   }
 
@@ -292,10 +305,11 @@ export class ComposerGuard {
     void this.#holdThenSend(replay);
   }
 
+  /** True until the on-device model has finished checking exactly this text. */
   #aiPendingFor(text: string): boolean {
-    if (!this.#groups.has('context') || this.#aiUnavailable) return false;
+    if (!this.#groups.has('context') || this.#aiNotSetUp) return false;
     if (text.trim().split(/\s+/).length < MIN_AI_WORDS) return false;
-    return this.#aiCheckedText !== text;
+    return this.#aiCheckedText !== text && this.#sendAnywayText !== text;
   }
 
   async #holdThenSend(replay: () => void) {
@@ -303,12 +317,16 @@ export class ComposerGuard {
     try {
       this.#scanRules(); // sync #text with the editor
       const before = new Set(this.#visible().map((f) => f.value));
-      this.#note = { kind: 'info', text: 'Checking for personal details before sending…' };
+      const text = this.#text;
+      this.#note = { kind: 'info', text: 'Checking on-device before sending…' };
       this.#badge.open();
       this.#render();
 
+      // Wait for the check of exactly this text: reuse a running one, else start one.
       clearTimeout(this.#aiTimer);
-      await Promise.race([this.#scanAi(), sleep(SEND_HOLD_MS)]);
+      const running = this.#aiInflight?.text === text ? this.#aiInflight.done : this.#scanAi();
+      await Promise.race([running, sleep(SEND_HOLD_MAX_MS)]);
+      if (this.#text !== text) return; // user edited while we waited; they'll send again
 
       const fresh = new Set(
         this.#visible()
@@ -323,9 +341,16 @@ export class ComposerGuard {
         this.#render();
         return;
       }
-      if (this.#aiCheckedText !== this.#text) {
-        // Timed out: mark checked so the next press goes straight through.
-        this.#aiCheckedText = this.#text;
+      if (this.#aiCheckedText !== text && !this.#aiNotSetUp) {
+        // The check failed or never finished: don't send silently. A second
+        // press sends with rules only (warn, never block).
+        this.#sendAnywayText = text;
+        this.#note = {
+          kind: 'error',
+          text: `Not sent: the on-device check didn't finish${this.#aiReason ? ` (${this.#aiReason})` : ''}. Press send again to send with rules only.`,
+        };
+        this.#render();
+        return;
       }
       this.#note = undefined;
       this.#render();

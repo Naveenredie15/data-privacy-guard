@@ -44,7 +44,7 @@ let queue: Promise<unknown> = Promise.resolve();
 export async function detectContext(text: string): Promise<AiDetectResult> {
   const status = await readAiStatus();
   if (status.state !== 'ready') {
-    return { ok: false, reason: `on-device AI ${status.state}` };
+    return { ok: false, reason: `on-device AI ${status.state}`, notSetUp: true };
   }
 
   const chunks = chunkText(text).slice(0, MAX_CHUNKS);

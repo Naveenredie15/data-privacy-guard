@@ -24,7 +24,8 @@ export interface ModelMemory {
 
 export type AiDetectResult =
   | { ok: true; candidates: AiCandidate[] }
-  | { ok: false; reason: string };
+  /** `notSetUp`: Nano isn't installed/configured at all (vs. a failed run). */
+  | { ok: false; reason: string; notSetUp?: boolean };
 
 export interface LedgerUpdate {
   site: string;

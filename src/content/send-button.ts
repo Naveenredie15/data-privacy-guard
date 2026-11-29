@@ -37,6 +37,9 @@ export function sendButtonFromEvent(event: Event, editor: HTMLElement): HTMLElem
 export function findSendButton(editor: HTMLElement): HTMLElement | null {
   let root: HTMLElement | null = editor.parentElement;
   for (let i = 0; root && i < MAX_DEPTH; i++, root = root.parentElement) {
+    // ChatGPT's own id for its send button: exact, so try it first.
+    const exact = root.querySelector<HTMLElement>('[data-testid="send-button"]');
+    if (exact) return exact;
     for (const el of root.querySelectorAll('button, [role="button"]')) {
       if (isSendButton(el)) return el;
     }
