@@ -193,13 +193,8 @@ export class Badge {
     if (aiCheck === 'on' && this.#state.aiMs !== undefined) {
       status.append(` · ${(this.#state.aiMs / 1000).toFixed(1)} s`);
     }
-    if (this.#state.aiReason) {
-      status.title = this.#state.aiReason;
-      // Only explain a cloud pick ("CPU busy (92%)"); on-device needs no reason.
-      if (aiCheck === 'on' && this.#state.aiSource === 'cloud_ai') {
-        status.append(` · ${this.#state.aiReason}`);
-      }
-    }
+    // Why it ran where it did lives in the tooltip only; the line stays short.
+    if (this.#state.aiReason) status.title = this.#state.aiReason;
     head.append(status);
     panel.append(head);
 

@@ -77,7 +77,7 @@ In Hybrid mode, before each AI check the extension decides whether running Gemin
 
 **Tuned remotely.** The thresholds above and the cloud model name come from **Firebase Remote Config** (keys `cpu_busy_pct`, `load_free_gb`, `give_way_free_gb`, `long_text_chunks`, `cloud_model`), with these values as in-app defaults. Out-of-range values are ignored. Code: `src/lib/ai/remote-config.ts`.
 
-The side panel shows CPU and memory as bars with the cut-off line, plus what the next check will use; the badge shows why each check ran where it did (for example "AI check: cloud · CPU busy (92%)"). After a cloud check, the badge's **What the cloud saw** shows the exact decoy the cloud received.
+The side panel shows CPU and memory as bars with the cut-off line, plus what the next check will use; the badge shows where each check ran and how long it took (for example "AI check: cloud · 3.3 s"); hover it to see why. After a cloud check, the badge's **What the cloud saw** shows the exact decoy the cloud received.
 
 Limits: extensions see system totals only, not other apps' processes. GPU load, heat and battery aren't visible to the background page.
 

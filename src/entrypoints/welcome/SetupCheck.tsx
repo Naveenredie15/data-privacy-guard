@@ -42,6 +42,9 @@ export function SetupCheck() {
   };
 
   const choose = (aiMode: AiMode) => void settingsItem.setValue({ ...settings, aiMode });
+  // On-device mode never uses the cloud, so the wait is rules only.
+  const meanwhile =
+    settings.aiMode === 'on_device' ? 'only the rules check' : 'the cloud checks a decoy copy';
 
   // Ready, or no cloud config: nothing to do here, so stay out of the way.
   if (!status || status.state === 'ready' || status.state === 'not-configured') return null;
@@ -65,13 +68,13 @@ export function SetupCheck() {
                   : `Downloading ${Math.round(progress * 100)}%`}
               </button>
               <p className="mt-1 text-slate-500">
-                One-time, a few GB. Until it's done, the cloud checks a decoy copy.
+                One-time, a few GB. Until it's done, {meanwhile}.
               </p>
             </>
           )}
           {status.state === 'downloading' && progress === null && (
             <p className="mt-1 text-slate-500">
-              Downloading. Until it's done, the cloud checks a decoy copy.
+              Downloading. Until it's done, {meanwhile}.
             </p>
           )}
           {progress !== null && (
@@ -91,7 +94,7 @@ export function SetupCheck() {
           <p className="mt-2 font-medium text-slate-700">Choose how the AI check runs:</p>
           <div className="mt-1 grid gap-1">
             <Choice
-              picked={settings.aiMode === 'cloud'}
+              picked={settings.aiMode !== 'on_device'}
               title="Cloud (recommended)"
               help="The cloud checks a decoy copy. Real values stay here."
               onPick={() => choose('cloud')}
