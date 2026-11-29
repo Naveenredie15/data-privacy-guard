@@ -132,6 +132,11 @@ export const SAMPLES: Sample[] = [
     expected: [{ type: 'CONNECTION_STRING', value: PG }],
   },
   {
+    name: 'connection string at the end of a sentence',
+    text: `It fails with ${PG}. Why?`,
+    expected: [{ type: 'CONNECTION_STRING', value: PG }],
+  },
+  {
     name: 'password assignment',
     text: 'password = "S3cretPass!"',
     expected: [{ type: 'SECRET', value: 'S3cretPass!' }],

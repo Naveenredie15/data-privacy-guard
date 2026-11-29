@@ -79,7 +79,7 @@ export const secretDetectors: RuleDetector[] = [
     type: 'CONNECTION_STRING',
     group,
     pattern:
-      /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqps?|mssql):\/\/[^\s:@/]+:[^\s@/]+@[^\s'"`]+/g,
+      /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqps?|mssql):\/\/[^\s:@/]+:[^\s@/]+@[^\s'"`]*[^\s'"`.,;:!?)]/g,
     reason: 'Database URL with an embedded password',
   },
   {
