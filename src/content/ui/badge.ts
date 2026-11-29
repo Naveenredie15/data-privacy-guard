@@ -69,6 +69,11 @@ export class Badge {
     this.#render();
   }
 
+  /** Opens the panel (e.g. to show why a send was held). */
+  open(): void {
+    this.#setOpen(true);
+  }
+
   destroy(): void {
     window.removeEventListener('scroll', this.#schedulePosition, { capture: true });
     window.removeEventListener('resize', this.#schedulePosition);

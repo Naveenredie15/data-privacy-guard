@@ -70,3 +70,29 @@ test('fails closed without Firebase/Nano: status says rules only', async ({ cont
   await page.getByRole('button', { name: /1 sensitive item/ }).click();
   await expect(page.getByText('AI check off — rules only')).toBeVisible({ timeout: 10_000 });
 });
+
+test('a fast send is held for the AI check, then replayed', async ({ context }) => {
+  const page = await context.newPage();
+  await page.goto('https://chatgpt.com/');
+  await page.locator('#prompt-textarea').click();
+  await page.keyboard.type('please summarise this note for me');
+  // Enter before the AI check has run. The fake page has no Enter handler, so a
+  // reply only appears if the guard held the send and replayed it via the button.
+  await page.keyboard.press('Enter');
+  const reply = page.locator('[data-message-author-role="assistant"]');
+  await expect(reply).toHaveCount(1, { timeout: 5_000 });
+  await expect(reply).toContainText('please summarise this note for me');
+});
+
+test('a fast click on send is held once, not sent twice', async ({ context }) => {
+  const page = await context.newPage();
+  await page.goto('https://chatgpt.com/');
+  await page.locator('#prompt-textarea').click();
+  await page.keyboard.type('draft a reply to my landlord');
+  await page.click('#send');
+  await page.click('#send').catch(() => undefined);
+  const reply = page.locator('[data-message-author-role="assistant"]');
+  await expect(reply).toHaveCount(1, { timeout: 5_000 });
+  await page.waitForTimeout(500);
+  await expect(reply).toHaveCount(1);
+});

@@ -16,6 +16,7 @@ export const CHAT_PAGE = `<!doctype html><html><body>
   document.getElementById('send').addEventListener('click', () => {
     const box = document.getElementById('prompt-textarea');
     const text = box.innerText.trim();
+    if (!text) return; // like real chat sites: nothing to send
     const reply = document.createElement('div');
     reply.setAttribute('data-message-author-role', 'assistant');
     reply.textContent = 'You said: ' + text;

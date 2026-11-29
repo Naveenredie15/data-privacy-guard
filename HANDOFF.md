@@ -17,6 +17,7 @@ Updated Nov 29, 2026, ~2:30pm IST. **Deadline: Nov 30, 2026, 2:00pm PST = Dec 1,
 | Model memory lifecycle | **New, not tried in a real browser.** Unloads 60–90 s after no protected site is the active tab, or after 5 min without checks (`chrome.alarms`). Side panel shows "Model in memory" + **Free memory now** |
 | Nano detection | **Works** on real Nano |
 | Explain risk, Mask+restore live, Safe rewrite (cloud), auto-unload | **All work** on chatgpt.com (checks 1–6 passed, Nov 29) |
+| Send hold (new) | Enter (Tier 1 only) or a send-button click before Nano has checked the text → held ≤3 s. Nothing new → send replayed (clicks the site's send button). New items → not sent, panel opens, user decides; next press goes through. Skipped when Nano is unavailable. e2e covers replay + no double send; **"found new items" path and real ChatGPT/Gemini/Claude not yet tried** (`src/content/guard.ts` send hold, `src/content/send-button.ts`) |
 | Fixes after live test | Lowercase PAN/GSTIN; new AI type `ID_NUMBER` (+ codes with digits labelled name/address are relabelled); badge groups repeats of one value (×N). **Not yet re-checked in Chrome** |
 | Tier 2 sites | Written, **not tested** |
 | Images | Not started (deferred) |
@@ -80,7 +81,7 @@ Load: `chrome://extensions` → Developer mode → Load unpacked → `dist/chrom
 | Show AI check duration in side panel events | Real latency numbers for README/video | Small |
 | Welcome tab on install with one "Turn on AI protection" button | One-click setup; Chrome requires a click to download, no way to make it zero-click | 30–45 min |
 
-Decided not to do: holding Enter/send while Nano runs (user call: send is one click; replaying a blocked send is fragile on React sites — known gap, rules still catch IDs/keys), forcing a smaller model (Prompt API has no model choice), Gemma 4 via Canary flag (unstable, judges use stable Chrome with Nano), bundling our own model (rules require all AI through Firebase AI Logic), more accurate memory status labels (user said current is fine).
+Decided not to do: forcing a smaller model (Prompt API has no model choice), Gemma 4 via Canary flag (unstable, judges use stable Chrome with Nano), bundling our own model (rules require all AI through Firebase AI Logic), more accurate memory status labels (user said current is fine).
 
 ### 3. Test on live sites — done (user call, Nov 29)
 Only ChatGPT was tested live. User decided the other sites are covered by it. Risk: reply-restore selectors for Perplexity, Copilot, DeepSeek are still guesses.

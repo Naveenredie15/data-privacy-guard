@@ -7,12 +7,15 @@ import type { SiteAdapter } from '@/lib/sites';
 import { type EditorHandle, resolveEditor } from './editor';
 import { clearHighlights, highlightFindings } from './highlighter';
 import { ReplyRestorer } from './restorer';
+import { findSendButton, sendButtonFromEvent } from './send-button';
 import { type AiCheckState, Badge, type BadgeState } from './ui/badge';
 
 const RULE_DEBOUNCE_MS = 60;
 const AI_DEBOUNCE_MS = 900;
 const MIN_AI_WORDS = 3;
 const POLL_MS = 1000;
+/** Longest a send is held while the on-device check finishes. */
+const SEND_HOLD_MS = 3000;
 
 export interface GuardOptions {
   site: string;
@@ -43,6 +46,13 @@ export class ComposerGuard {
   #aiCheck: AiCheckState = 'off';
   #aiReason = '';
   #aiSeq = 0;
+  /** Text the last finished AI check covered (success or failure). */
+  #aiCheckedText: string | null = null;
+  /** Last AI check failed (no Nano): don't hold sends for it. */
+  #aiUnavailable = false;
+  #holding = false;
+  /** Lets our own replayed send through the interceptors. */
+  #bypass = false;
   /** Values the user chose to ignore for the current message. */
   #ignored = new Set<string>();
   /** Values already counted as "detected" for the current message. */
@@ -80,6 +90,8 @@ export class ComposerGuard {
   start(): void {
     document.addEventListener('focusin', this.#onFocus, true);
     document.addEventListener('input', this.#onInput, true);
+    window.addEventListener('keydown', this.#onKeyDown, true);
+    window.addEventListener('click', this.#onClick, true);
     this.#restorer?.start();
     this.#pollTimer = window.setInterval(this.#poll, POLL_MS);
     const active = document.activeElement;
@@ -90,6 +102,8 @@ export class ComposerGuard {
   stop(): void {
     document.removeEventListener('focusin', this.#onFocus, true);
     document.removeEventListener('input', this.#onInput, true);
+    window.removeEventListener('keydown', this.#onKeyDown, true);
+    window.removeEventListener('click', this.#onClick, true);
     this.#editorObserver?.disconnect();
     this.#restorer?.stop();
     for (const t of [this.#ruleTimer, this.#aiTimer, this.#countTimer]) clearTimeout(t);
@@ -202,6 +216,8 @@ export class ComposerGuard {
       result = { ok: false, reason: error instanceof Error ? error.message : 'extension error' };
     }
     if (seq !== this.#aiSeq) return; // a newer scan superseded this one
+    this.#aiCheckedText = text;
+    this.#aiUnavailable = !result.ok;
     if (result.ok) {
       this.#aiCheck = 'on';
       this.#aiReason = '';
@@ -222,6 +238,106 @@ export class ComposerGuard {
     this.#counted.clear();
     this.#aiCandidates = [];
     this.#note = undefined;
+  }
+
+  // --- send hold ----------------------------------------------------------
+  //
+  // Rules run in ~1 ms, but Nano takes 1-3 s. If the user sends before Nano
+  // has checked the current text, hold the send, finish the check, then either
+  // replay the send (nothing new found) or stop and show what was found. The
+  // user can always send again: this warns, it never blocks.
+
+  #onKeyDown = (e: KeyboardEvent) => {
+    // Only Tier 1 chat sites, where Enter means send. On other sites (Gmail,
+    // GitHub) Enter is a newline and must never be swallowed.
+    if (this.#bypass || !this.#opts.adapter) return;
+    if (e.key !== 'Enter' || e.shiftKey || e.altKey || e.isComposing) return;
+    const editor = this.#editor;
+    if (!editor || !e.composedPath().includes(editor.el)) return;
+    this.#maybeHold(e, () => {
+      const button = findSendButton(editor.el);
+      if (button) button.click();
+      else
+        editor.el.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'Enter',
+            code: 'Enter',
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+          }),
+        );
+    });
+  };
+
+  #onClick = (e: MouseEvent) => {
+    if (this.#bypass) return;
+    const editor = this.#editor;
+    if (!editor?.el.isConnected) return;
+    const button = sendButtonFromEvent(e, editor.el);
+    if (button) this.#maybeHold(e, () => button.click());
+  };
+
+  #maybeHold(e: Event, replay: () => void) {
+    if (this.#holding) {
+      // Second press while we wait: swallow it so the message isn't sent twice.
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    const text = this.#editor?.read().text ?? '';
+    if (!this.#aiPendingFor(text)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    void this.#holdThenSend(replay);
+  }
+
+  #aiPendingFor(text: string): boolean {
+    if (!this.#groups.has('context') || this.#aiUnavailable) return false;
+    if (text.trim().split(/\s+/).length < MIN_AI_WORDS) return false;
+    return this.#aiCheckedText !== text;
+  }
+
+  async #holdThenSend(replay: () => void) {
+    this.#holding = true;
+    try {
+      this.#scanRules(); // sync #text with the editor
+      const before = new Set(this.#visible().map((f) => f.value));
+      this.#note = { kind: 'info', text: 'Checking for personal details before sending…' };
+      this.#badge.open();
+      this.#render();
+
+      clearTimeout(this.#aiTimer);
+      await Promise.race([this.#scanAi(), sleep(SEND_HOLD_MS)]);
+
+      const fresh = new Set(
+        this.#visible()
+          .filter((f) => !before.has(f.value))
+          .map((f) => f.value),
+      );
+      if (fresh.size > 0) {
+        this.#note = {
+          kind: 'error',
+          text: `Not sent: found ${fresh.size} more sensitive item${fresh.size === 1 ? '' : 's'}. Mask or ignore, then send again.`,
+        };
+        this.#render();
+        return;
+      }
+      if (this.#aiCheckedText !== this.#text) {
+        // Timed out: mark checked so the next press goes straight through.
+        this.#aiCheckedText = this.#text;
+      }
+      this.#note = undefined;
+      this.#render();
+      this.#bypass = true;
+      try {
+        replay();
+      } finally {
+        this.#bypass = false;
+      }
+    } finally {
+      this.#holding = false;
+    }
   }
 
   // --- actions --------------------------------------------------------------
@@ -327,3 +443,5 @@ function countTypes(findings: readonly Finding[]): Partial<Record<EntityType, nu
   for (const f of findings) out[f.type] = (out[f.type] ?? 0) + 1;
   return out;
 }
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
