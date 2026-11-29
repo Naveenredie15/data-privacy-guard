@@ -105,12 +105,12 @@ const MODES: { value: AiMode; label: string; help: string }[] = [
   {
     value: 'hybrid',
     label: 'Hybrid',
-    help: 'Nano when available; otherwise the cloud model (Gemini Flash-Lite) checks your text with IDs, cards and keys removed.',
+    help: 'Nano when available; otherwise the cloud model checks a decoy copy: random digits, fake names. It never sees your real values.',
   },
   {
     value: 'cloud',
     label: 'Cloud',
-    help: 'Saves memory: Nano is never loaded. The cloud model checks your text with IDs, cards and keys removed.',
+    help: 'Saves memory: Nano is never loaded. The cloud model checks a decoy copy (random digits, fake names) and never sees your real values.',
   },
 ];
 

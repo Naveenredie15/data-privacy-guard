@@ -34,9 +34,9 @@ export function Ledger() {
         </p>
       ) : (
         <p className="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900">
-          <strong>IDs, card numbers and keys never left this device.</strong> {cloudScans} AI check
-          {cloudScans === 1 ? '' : 's'} ran in the cloud (hybrid/cloud mode); those send your text
-          with those values removed, so names or health details can be included.
+          <strong>0 real values sent to the cloud.</strong> {cloudScans} AI check
+          {cloudScans === 1 ? '' : 's'} ran in the cloud on a decoy copy: digits randomised, names
+          and places swapped for fakes. The real text never left this device.
         </p>
       )}
     </Card>

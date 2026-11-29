@@ -1,5 +1,6 @@
 import { InferenceSource } from 'firebase/ai';
 import { z } from 'zod';
+import { makeDecoy } from '@/core/decoy';
 import { type AiCandidate, scanWithRules } from '@/core/engine';
 import { applyReplacements } from '@/core/masking';
 import type { AiDetectResult, InferenceOrigin } from '@/lib/messaging';
@@ -45,8 +46,10 @@ let queue: Promise<unknown> = Promise.resolve();
  * - on_device: ONLY_ON_DEVICE; if Nano is missing, fail closed (rules only).
  * - hybrid: Nano when ready; if Nano is missing or errors, the cloud model.
  * - cloud: the cloud model only; Nano is never loaded.
- * Before any cloud call, rule-detected values (IDs, cards, keys) are replaced
- * with `[TYPE]` placeholders, and the call is refused if rules still find one.
+ * Before any cloud call: rule-detected values (IDs, cards, keys) become `[TYPE]`
+ * placeholders (refused if any remain), then the rest becomes a same-shape
+ * decoy (`makeDecoy`): random digits, fake names. The cloud marks spans in the
+ * decoy; we map them back to the real text here, on the device.
  */
 export async function detectContext(
   text: string,
@@ -71,7 +74,15 @@ export async function detectContext(
   } catch (error) {
     return { ok: false, reason: errorMessage(error) };
   }
-  return runChunks(clean, 'in_cloud');
+  const decoy = makeDecoy(clean);
+  const res = await runChunks(decoy.text, 'in_cloud');
+  if (!res.ok) return res;
+  return {
+    ...res,
+    candidates: res.candidates.flatMap((c) =>
+      decoy.originalsOf(c.text).map((original) => ({ ...c, text: original })),
+    ),
+  };
 }
 
 /** Replaces every rule-detected value with `[TYPE]`, so the cloud never sees IDs or keys. */
@@ -98,8 +109,9 @@ async function runChunks(text: string, where: InferenceOrigin): Promise<AiDetect
 }
 
 function detectChunk(chunk: string, where: InferenceOrigin): Promise<AiCandidate[]> {
+  // Cloud chunks are random decoys, so caching them would never hit.
   const key = `${where}:${chunk}`;
-  const cached = chunkCache.get(key);
+  const cached = where === 'on_device' ? chunkCache.get(key) : undefined;
   if (cached) return Promise.resolve(cached);
 
   const call = async () => {
@@ -117,7 +129,7 @@ function detectChunk(chunk: string, where: InferenceOrigin): Promise<AiCandidate
       const oldest = chunkCache.keys().next().value;
       if (oldest !== undefined) chunkCache.delete(oldest);
     }
-    chunkCache.set(key, items);
+    if (where === 'on_device') chunkCache.set(key, items);
     return items;
   };
   // Nano runs one prompt at a time; serialise to avoid piling up sessions.

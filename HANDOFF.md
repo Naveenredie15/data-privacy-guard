@@ -19,7 +19,7 @@ Updated Nov 29, 2026, ~2:30pm IST. **Deadline: Nov 30, 2026, 2:00pm PST = Dec 1,
 | Explain risk, Mask+restore live, Safe rewrite (cloud), auto-unload | **All work** on chatgpt.com (checks 1–6 passed, Nov 29) |
 | Send hold (new) | Enter (Tier 1 only) or a send-button click is held until Nano has **finished** checking that exact text (no 3 s cutoff; waits for a running check instead of restarting). Nothing new → send replayed (clicks the site's send button). New items → not sent, panel opens. Check failed → not sent, "press send again to send with rules only". Nano not installed → no hold (badge already says rules only). e2e covers replay + no double send; **Nano paths not yet tried on real sites** (`src/content/guard.ts` send hold, `src/content/send-button.ts`) |
 | Cloud path (new) | Safe rewrite has "On-device first / Cloud first". Cloud first = `PREFER_IN_CLOUD` → `gemini-3.5-flash-lite` with App Check. **Cloud call never confirmed working yet** — label must read "cloud, masked text only" and ledger "Cloud calls" +1 |
-| AI check mode (new) | Side panel → On-device AI → "Where the AI check runs": On-device only (default) / Hybrid / Cloud. Badge says "AI check: cloud" + "Cloud AI" chips; ledger "Cloud AI checks" and the green "0 raw values" box turns blue once any cloud check ran. **Cloud detection never run against real Firebase yet** |
+| AI check mode + decoy (new) | Side panel → "Where the AI check runs": On-device only (default) / Hybrid / Cloud. Cloud checks get a **decoy** (`src/core/decoy.ts`): random digits, fake same-length names; spans mapped back on-device. Pitch: *"The cloud sees the shape of your message, never its secrets."* Badge "AI check: cloud" + "Cloud AI" chips; ledger "0 real values sent to the cloud". **Cloud never run against real Firebase yet.** Known gaps: lowercase names and unusual words pass through unchanged |
 | Fixes after live test | Lowercase PAN/GSTIN; new AI type `ID_NUMBER` (+ codes with digits labelled name/address are relabelled); badge groups repeats of one value (×N). **Not yet re-checked in Chrome** |
 | Tier 2 sites | Written, **not tested** |
 | Images | Not started (deferred) |
@@ -106,7 +106,7 @@ Suggested script:
 1. (0:00) Problem: people paste Aadhaar, PAN, API keys into chatbots.
 2. (0:20) ChatGPT: paste a prompt with Aadhaar + a person's medical detail → red underlines (rules) + amber (Nano) → badge list showing "Rule" vs "On-device AI".
 3. (0:50) Mask all → send → reply shows real values restored, highlighted green. Explain the chatbot only saw `[AADHAAR_1]`.
-4. (1:30) Turn off Wi-Fi or disable Nano → "AI check off — rules only": fail-closed, no cloud fallback.
+4. (1:30) Switch to Cloud mode → show the decoy idea (README table): account number with a space + ATM PIN caught via cloud, which only saw random digits and fake names.
 5. (1:50) Side panel: Safe rewrite (masked text → hybrid model, shows on-device vs cloud) + ledger "0 raw values sent to cloud".
 6. (2:20) GitHub issue + API key (Tier 2).
 7. (2:40) Architecture slide: raw data on-device only, clean data may use cloud.
