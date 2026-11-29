@@ -76,12 +76,11 @@ Load: `chrome://extensions` → Developer mode → Load unpacked → `dist/chrom
 
 | Item | Why | Size |
 |---|---|---|
-| Hold Enter up to ~3 s while an AI check is running | Today a fast Enter can send names/health details before Nano answers (rules still catch IDs/keys) | Small |
 | Warm up Nano when a protected site opens | Cuts first-check delay (est. 3–10 s) | Small; costs memory |
 | Show AI check duration in side panel events | Real latency numbers for README/video | Small |
 | Welcome tab on install with one "Turn on AI protection" button | One-click setup; Chrome requires a click to download, no way to make it zero-click | 30–45 min |
 
-Decided not to do: forcing a smaller model (Prompt API has no model choice), Gemma 4 via Canary flag (unstable, judges use stable Chrome with Nano), bundling our own model (rules require all AI through Firebase AI Logic), more accurate memory status labels (user said current is fine).
+Decided not to do: holding Enter/send while Nano runs (user call: send is one click; replaying a blocked send is fragile on React sites — known gap, rules still catch IDs/keys), forcing a smaller model (Prompt API has no model choice), Gemma 4 via Canary flag (unstable, judges use stable Chrome with Nano), bundling our own model (rules require all AI through Firebase AI Logic), more accurate memory status labels (user said current is fine).
 
 ### 3. Test on live sites — done (user call, Nov 29)
 Only ChatGPT was tested live. User decided the other sites are covered by it. Risk: reply-restore selectors for Perplexity, Copilot, DeepSeek are still guesses.
