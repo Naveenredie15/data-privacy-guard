@@ -4,6 +4,7 @@ import { getDetectionModel } from '@/lib/ai/models';
 import { errorMessage, readAiStatus } from '@/lib/ai/status';
 import type { AiStatus } from '@/lib/messaging';
 import { Card } from './Card';
+import { ModelMemory } from './ModelMemory';
 
 const LABEL: Record<AiStatus['state'], { text: string; tone: string }> = {
   ready: { text: 'Ready — on-device', tone: 'bg-emerald-100 text-emerald-800' },
@@ -87,6 +88,7 @@ export function AiSetup() {
           This build has no Firebase config. See README → Setup. Rules-only mode is active.
         </p>
       )}
+      {status?.state === 'ready' && <ModelMemory />}
       {error && <p className="mt-2 text-xs text-rose-700">{error}</p>}
     </Card>
   );

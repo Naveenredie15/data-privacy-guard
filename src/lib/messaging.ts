@@ -15,6 +15,13 @@ export type AiStatus =
   | { state: 'unavailable'; reason: string }
   | { state: 'not-configured' };
 
+/** Whether the on-device model is currently held in memory (offscreen document open). */
+export interface ModelMemory {
+  loaded: boolean;
+  /** Epoch ms of the last AI check, if loaded. */
+  lastUse?: number;
+}
+
 export type AiDetectResult =
   | { ok: true; candidates: AiCandidate[] }
   | { ok: false; reason: string };
@@ -38,6 +45,10 @@ interface ProtocolMap {
   /** Any → background: on-device AI status. */
   getAiStatus(): AiStatus;
   offscreenStatus(): AiStatus;
+  /** Side panel → background: is the model loaded in memory right now? */
+  getModelMemory(): ModelMemory;
+  /** Side panel → background: free the model's memory now. It reloads on the next check. */
+  unloadModel(): void;
   /** Content script → background: record counts (no values). */
   recordLedger(data: LedgerUpdate): void;
   /** Any → background: add to ledger counters. Background is the only ledger writer. */

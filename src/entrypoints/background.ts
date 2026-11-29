@@ -31,6 +31,18 @@ export default defineBackground(() => {
     return callOffscreen(() => sendMessage('offscreenStatus'));
   });
 
+  onMessage('getModelMemory', async ({ sender }) => {
+    if (!fromSelf(sender) || !(await hasOffscreen())) return { loaded: false };
+    const { offscreenLastUse } = (await browser.storage.session.get('offscreenLastUse')) as {
+      offscreenLastUse?: number;
+    };
+    return { loaded: true, lastUse: offscreenLastUse };
+  });
+
+  onMessage('unloadModel', async ({ sender }) => {
+    if (fromSelf(sender)) await closeOffscreen();
+  });
+
   onMessage('explainRisk', ({ data, sender }) => {
     if (!fromSelf(sender)) return { ok: false, reason: 'unknown sender' };
     return callOffscreen(() => sendMessage('offscreenExplain', data));
@@ -129,9 +141,13 @@ async function checkOffscreenIdle() {
     now - offscreenLastOnSite >= OFFSCREEN_AWAY_MS ||
     now - offscreenLastUse >= OFFSCREEN_IDLE_MS
   ) {
-    await browser.offscreen.closeDocument().catch(() => undefined);
-    await browser.alarms.clear(OFFSCREEN_ALARM);
+    await closeOffscreen();
   }
+}
+
+async function closeOffscreen() {
+  await browser.offscreen.closeDocument().catch(() => undefined);
+  await browser.alarms.clear(OFFSCREEN_ALARM);
 }
 
 async function callOffscreen<T>(call: () => Promise<T>): Promise<T> {
