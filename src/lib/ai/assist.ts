@@ -36,10 +36,13 @@ async function recordSource(source: AssistResult['source']) {
   ).catch(() => undefined);
 }
 
-/** Rewrites an already-masked prompt. On-device first, cloud allowed. */
-export async function safeRewrite(maskedText: string): Promise<AssistResult> {
+/**
+ * Rewrites an already-masked prompt. Default: on-device first, cloud fallback.
+ * `preferCloud` flips the order (bigger model; still masked text only).
+ */
+export async function safeRewrite(maskedText: string, preferCloud = false): Promise<AssistResult> {
   assertMasked(maskedText);
-  const result = await getRewriteModel().generateContent(maskedText);
+  const result = await getRewriteModel(preferCloud).generateContent(maskedText);
   const source = result.response.inferenceSource ?? InferenceSource.IN_CLOUD;
   await recordSource(source);
   return { text: result.response.text().trim(), source };

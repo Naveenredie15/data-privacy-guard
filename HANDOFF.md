@@ -18,6 +18,7 @@ Updated Nov 29, 2026, ~2:30pm IST. **Deadline: Nov 30, 2026, 2:00pm PST = Dec 1,
 | Nano detection | **Works** on real Nano |
 | Explain risk, Mask+restore live, Safe rewrite (cloud), auto-unload | **All work** on chatgpt.com (checks 1–6 passed, Nov 29) |
 | Send hold (new) | Enter (Tier 1 only) or a send-button click is held until Nano has **finished** checking that exact text (no 3 s cutoff; waits for a running check instead of restarting). Nothing new → send replayed (clicks the site's send button). New items → not sent, panel opens. Check failed → not sent, "press send again to send with rules only". Nano not installed → no hold (badge already says rules only). e2e covers replay + no double send; **Nano paths not yet tried on real sites** (`src/content/guard.ts` send hold, `src/content/send-button.ts`) |
+| Cloud path (new) | Safe rewrite has "On-device first / Cloud first". Cloud first = `PREFER_IN_CLOUD` → `gemini-3.5-flash-lite` with App Check. **Cloud call never confirmed working yet** — label must read "cloud, masked text only" and ledger "Cloud calls" +1 |
 | Fixes after live test | Lowercase PAN/GSTIN; new AI type `ID_NUMBER` (+ codes with digits labelled name/address are relabelled); badge groups repeats of one value (×N). **Not yet re-checked in Chrome** |
 | Tier 2 sites | Written, **not tested** |
 | Images | Not started (deferred) |
@@ -112,6 +113,8 @@ Suggested script:
 Use fake data only (samples in `tests/fixtures/samples.ts`; valid fake Aadhaar: `2341 2341 2346`).
 
 ### 5. Submission
+- [ ] Devpost written description (what it does, how hybrid is used, why detection is on-device only).
+- [ ] Devpost criteria: Technological implementation (use of hybrid inference), Quality of idea, Design/completeness, Impact. Deadline Nov 30 5:00pm EST = 2:00pm PST.
 - [x] Repo public, README setup steps verified from a clean clone (install, build, 72 tests pass; no `.env.local` → rules only).
 - [x] Confirmed `.env.local` is not committed.
 - [ ] Submit repo link + YouTube link before 2:00pm PST.

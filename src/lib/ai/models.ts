@@ -52,10 +52,11 @@ export const getDetectionModel = () =>
   );
 
 /** Rewrite and explain only ever see masked text, so the cloud is an allowed fallback. */
-export const getRewriteModel = () =>
-  model('rewrite', (ai) =>
+export const getRewriteModel = (preferCloud = false) =>
+  model(preferCloud ? 'rewrite-cloud' : 'rewrite', (ai) =>
     getGenerativeModel(ai, {
-      mode: InferenceMode.PREFER_ON_DEVICE,
+      // PREFER_IN_CLOUD still falls back to Nano when offline.
+      mode: preferCloud ? InferenceMode.PREFER_IN_CLOUD : InferenceMode.PREFER_ON_DEVICE,
       inCloudParams: { model: CLOUD_MODEL, systemInstruction: REWRITE_SYSTEM_PROMPT },
       onDeviceParams: {
         createOptions: { ...LANGUAGE_OPTIONS, initialPrompts: systemPrompt(REWRITE_SYSTEM_PROMPT) },

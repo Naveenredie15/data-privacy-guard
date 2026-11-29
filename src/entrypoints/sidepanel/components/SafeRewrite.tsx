@@ -12,6 +12,7 @@ type Result = { masked: string; rewrite?: string; source?: InferenceOrigin; note
 export function SafeRewrite() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [preferCloud, setPreferCloud] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
 
   const run = async () => {
@@ -32,7 +33,7 @@ export function SafeRewrite() {
         note: ai.ok ? undefined : 'On-device AI is off, so only rules were used.',
       });
       // 3. Only the masked text may go to the hybrid model.
-      const res = await safeRewrite(masked);
+      const res = await safeRewrite(masked, preferCloud);
       setResult({
         masked,
         rewrite: res.text,
@@ -59,6 +60,17 @@ export function SafeRewrite() {
         className="mt-2 w-full resize-y rounded-lg border border-slate-300 p-2 text-sm focus:border-slate-500 focus:outline-none"
         placeholder="My PAN is ABCPE1234F, please draft a letter to my bank…"
       />
+      <fieldset className="mt-2 flex gap-4 text-xs text-slate-700">
+        <legend className="sr-only">Where to run the rewrite</legend>
+        <label className="flex items-center gap-1">
+          <input type="radio" checked={!preferCloud} onChange={() => setPreferCloud(false)} />
+          On-device first
+        </label>
+        <label className="flex items-center gap-1">
+          <input type="radio" checked={preferCloud} onChange={() => setPreferCloud(true)} />
+          Cloud first (Gemini Flash-Lite)
+        </label>
+      </fieldset>
       <button
         type="button"
         disabled={busy || text.trim() === ''}
