@@ -83,7 +83,9 @@ Load: `chrome://extensions` → Developer mode → Load unpacked → `dist/chrom
 
 Decided not to do: forcing a smaller model (Prompt API has no model choice), Gemma 4 via Canary flag (unstable, judges use stable Chrome with Nano), bundling our own model (rules require all AI through Firebase AI Logic), more accurate memory status labels (user said current is fine).
 
-### 3. Test on live sites (~45 min)
+### 3. Test on live sites — done (user call, Nov 29)
+Only ChatGPT was tested live. User decided the other sites are covered by it. Risk: reply-restore selectors for Perplexity, Copilot, DeepSeek are still guesses.
+
 For each Tier 1 site, check: badge appears, Mask all works, Enter still sends, reply restore shows real values.
 
 | Site | Typing/mask | Restore | Notes |
@@ -110,8 +112,8 @@ Suggested script:
 Use fake data only (samples in `tests/fixtures/samples.ts`; valid fake Aadhaar: `2341 2341 2346`).
 
 ### 5. Submission
-- [ ] Repo public, README setup steps verified from a clean clone.
-- [ ] Confirm `.env.local` is not committed (`git check-ignore .env.local`).
+- [x] Repo public, README setup steps verified from a clean clone (install, build, 72 tests pass; no `.env.local` → rules only).
+- [x] Confirmed `.env.local` is not committed.
 - [ ] Submit repo link + YouTube link before 2:00pm PST.
 
 ## After the hackathon

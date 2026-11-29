@@ -23,7 +23,7 @@ Built with [Firebase AI Logic hybrid inference](https://firebase.google.com/docs
 | Financial | Card number (Luhn), bank account (near "account", "a/c"), IFSC, UPI ID | Rules |
 | Contact | Indian phone, email | Rules |
 | Developer secrets | OpenAI, Anthropic, Google, AWS, GitHub, Slack, Stripe keys; JWTs; private keys; DB URLs; `password=` values | Rules |
-| Personal context | Names, addresses, salary, medical, confidential business details (English) | Gemini Nano, on-device only |
+| Personal context | Names, addresses, salary, medical, confidential business details, other ID/account numbers (English) | Gemini Nano, on-device only |
 
 ### Sites
 
