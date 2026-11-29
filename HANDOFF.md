@@ -1,6 +1,6 @@
 # Handoff — Data Privacy Guard
 
-Written Nov 29, 2026. **Deadline: Nov 30, 2026, 2:00pm PST** (#BuildHybridAI).
+Updated Nov 29, 2026, ~2:30pm IST. **Deadline: Nov 30, 2026, 2:00pm PST = Dec 1, 3:30am IST** (#BuildHybridAI).
 
 ## Current state
 
@@ -9,45 +9,56 @@ Written Nov 29, 2026. **Deadline: Nov 30, 2026, 2:00pm PST** (#BuildHybridAI).
 | Rules detection (IDs, financial, contact, secrets) | Done, unit-tested (70 tests) |
 | Underline, badge, mask, ignore, restore replies | Done, tested in Chromium against a fake chatgpt.com page (4 e2e tests) |
 | Fail-closed ("AI check off — rules only") | Done, e2e-tested |
-| Side panel (setup, ledger, events, sites, detectors, safe rewrite) | Built, typechecks, **never opened in a real browser** |
-| Gemini Nano detection via Firebase (`ONLY_ON_DEVICE`) | Written, **never run** — no Firebase project yet |
-| Safe rewrite / Explain risk (`PREFER_ON_DEVICE`) | Written, **never run** |
-| App Check | Debug-token path only, **never run** |
-| Tier 2 sites (runtime content-script registration) | Written, **not tested** |
+| Firebase project `data-privacy-guard` | **Done.** One Web app "Data Privacy Guard extension"; config in `.env.local` (gitignored) |
+| Gemini Developer API (AI Logic) | **Enabled.** Leave "Agent Platform Gemini API" (Vertex, paid) off |
+| App Check debug token | **Registered** in console; value in `.env.local`. Enforcement off |
+| Extension loaded in Chrome from `dist/chrome-mv3` | **Done** |
+| Gemini Nano download | **In progress** at last check: `nano_v3_gpu_component` 2.6/4.0 GB, device class High (`chrome://on-device-internals`) |
+| Model memory lifecycle | **New, not tried in a real browser.** Unloads 60–90 s after no protected site is the active tab, or after 5 min without checks (`chrome.alarms`). Side panel shows "Model in memory" + **Free memory now** |
+| Side panel, Nano detection, Safe rewrite, Explain risk | Written, **never run against real Nano / cloud** |
+| Tier 2 sites | Written, **not tested** |
 | Images | Not started (deferred) |
-| Git | Public repo pushed, CI green |
+| Git | Public repo https://github.com/Naveenredie15/data-privacy-guard. **3 local commits not pushed** (`dist/` rename, auto-unload, memory status) |
 
 ## Run it
 
 ```bash
 cd /Users/naveenreddy/Documents/Naveen/data-privacy-guard
-alias p='npx -y pnpm@12.23.0'   # global pnpm is broken on this machine
+p(){ npx -y pnpm@12.23.0 "$@"; }  # global pnpm is broken; zsh needs a function, not an alias with spaces
 p install
 p build                          # → dist/chrome-mv3
 p test                           # unit
 p exec playwright test           # e2e (needs a build first)
 ```
 
-Load: `chrome://extensions` → Developer mode → Load unpacked → `dist/chrome-mv3`.
+Load: `chrome://extensions` → Developer mode → Load unpacked → `dist/chrome-mv3`. After every build, click reload on the extension.
 
 ## Next steps (in order)
 
-### 1. Cleanup (5 min)
-- [x] Delete `tests/e2e/debug.spec.ts` (leftover debug file; source of the only lint warnings).
-- [x] Replace `OWNER` in `package.json` and `.github/ISSUE_TEMPLATE/config.yml` with the GitHub org/user.
-- [x] First commit, create the public GitHub repo, push. Check CI goes green. → https://github.com/Naveenredie15/data-privacy-guard
+### 1. Cleanup — done
+- [x] Deleted `tests/e2e/debug.spec.ts`, replaced `OWNER`, first commit, public repo, CI green.
+- [x] Build output renamed `.output/` → `dist/` (hidden folder was not selectable in the macOS picker).
 
-### 2. Firebase + Nano (blocking for the hackathon, ~45 min)
-- [ ] Create a Firebase project → add Web app → copy config into `.env.local` (from `.env.example`).
-- [ ] Console → AI Logic → enable Gemini Developer API.
-- [ ] Generate a UUID, set `WXT_APPCHECK_DEBUG_TOKEN` in `.env.local`, register it under App Check → Apps → Manage debug tokens.
-- [ ] Enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, restart Chrome.
-- [ ] `p build`, reload the extension, open side panel → **Enable on-device AI** → wait for download.
-- [ ] Verify in this order and fix what breaks:
-  1. Side panel status shows "Ready — on-device".
-  2. On ChatGPT, type "Meera Iyer from Chennai has diabetes" → amber underlines, badge says "AI check: on-device". Ledger "On-device AI calls" goes up.
-  3. "Why risky?" in the badge returns text.
-  4. Side panel → Safe rewrite returns a rewrite and shows on-device or cloud.
+### 2. Firebase + Nano (blocking)
+- [x] Firebase project + Web app, config in `.env.local`.
+- [x] AI Logic → Gemini Developer API enabled.
+- [x] Debug token registered under App Check → Apps → Data Privacy Guard extension.
+- [x] Extension loaded.
+- [ ] Push the 3 local commits: `git push` (CI should stay green).
+- [ ] Wait for Nano: `chrome://on-device-internals` → `nano_v3_gpu_component` State = Installed.
+- [ ] `p build`, reload the extension, open side panel → status "Ready — on-device".
+- [ ] Verify on https://chatgpt.com, in order (don't press Enter until step 4):
+
+| # | Do | Expected | Proves |
+|---|---|---|---|
+| 1 | Type `My Aadhaar is 2341 2341 2346` | Red underline, badge "Rule" | Rules on a live site |
+| 2 | Type `Meera Iyer from Chennai has diabetes` | Amber underlines, badge "AI check: on-device", ledger "On-device AI calls" +1 | Nano detection |
+| 3 | Badge → **Why risky?** | Text appears | Explain risk |
+| 4 | **Mask all** → Enter | ChatGPT sees `[AADHAAR_1]`; reply shows real values in green | Mask + restore |
+| 5 | Side panel → **Safe rewrite** | Rewrite + "on-device"/"cloud" label | Cloud path + App Check |
+| 6 | Side panel while typing, then switch to another site ~1.5 min | 🟠 "Model in memory" → ⚪ "Model not in memory" | Auto-unload works |
+
+- [ ] Check on a fresh Chrome profile whether `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input` is actually needed (reportedly on by default for extensions since Chrome 138; we require 139). If not needed, drop the flag step from README.
 
 **Most likely failures and where to look**
 
@@ -55,8 +66,20 @@ Load: `chrome://extensions` → Developer mode → Load unpacked → `dist/chrom
 |---|---|---|
 | Status stuck "Unavailable" in badge but "Ready" in side panel | Prompt API not exposed in the offscreen document | `src/entrypoints/background.ts` (`ensureOffscreen`), `src/lib/ai/status.ts`. Fallback: run detection in the side panel when it is open |
 | Nano returns junk / empty items | `responseConstraint` schema format or prompt | `src/lib/ai/prompts.ts`, `src/lib/ai/models.ts` |
-| Cloud calls fail with 401/403 | App Check token not registered or not picked up | `src/lib/ai/firebase.ts` |
+| Cloud calls fail with 401/403 | App Check token not registered or not picked up (rebuild after editing `.env.local`) | `src/lib/ai/firebase.ts` |
 | Download never starts | `initializeDeviceModel` needs a real click; check disk/RAM requirements | `src/entrypoints/sidepanel/components/AiSetup.tsx` |
+| Model never shows "not in memory" | Alarm not firing, or a protected tab is still active in another window | `checkOffscreenIdle()` in `background.ts` |
+
+### 2b. Optional improvements discussed (do only if time allows, after step 3)
+
+| Item | Why | Size |
+|---|---|---|
+| Hold Enter up to ~3 s while an AI check is running | Today a fast Enter can send names/health details before Nano answers (rules still catch IDs/keys) | Small |
+| Warm up Nano when a protected site opens | Cuts first-check delay (est. 3–10 s) | Small; costs memory |
+| Show AI check duration in side panel events | Real latency numbers for README/video | Small |
+| Welcome tab on install with one "Turn on AI protection" button | One-click setup; Chrome requires a click to download, no way to make it zero-click | 30–45 min |
+
+Decided not to do: forcing a smaller model (Prompt API has no model choice), Gemma 4 via Canary flag (unstable, judges use stable Chrome with Nano), bundling our own model (rules require all AI through Firebase AI Logic), more accurate memory status labels (user said current is fine).
 
 ### 3. Test on live sites (~45 min)
 For each Tier 1 site, check: badge appears, Mask all works, Enter still sends, reply restore shows real values.
