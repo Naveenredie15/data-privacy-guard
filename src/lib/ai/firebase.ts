@@ -38,7 +38,10 @@ export function getFirebaseApp(): FirebaseApp | null {
     app = null;
     return app;
   }
-  app = getApps()[0] ?? initializeApp(config, { automaticDataCollectionEnabled: false });
+  // Usage data for Firebase AI monitoring. Off unless a local dev build opts in,
+  // so store builds never send it.
+  const monitoring = import.meta.env.WXT_FIREBASE_MONITORING === 'true';
+  app = getApps()[0] ?? initializeApp(config, { automaticDataCollectionEnabled: monitoring });
 
   const debugToken = import.meta.env.WXT_APPCHECK_DEBUG_TOKEN as string | undefined;
   if (debugToken) globalThis.FIREBASE_APPCHECK_DEBUG_TOKEN = debugToken;

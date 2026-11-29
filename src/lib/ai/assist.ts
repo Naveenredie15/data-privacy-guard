@@ -2,8 +2,9 @@ import { InferenceSource } from 'firebase/ai';
 import { scanWithRules } from '@/core/engine';
 import type { EntityType } from '@/core/types';
 import { ENTITY_INFO } from '@/core/types';
-import { type InferenceOrigin, sendMessage } from '@/lib/messaging';
+import { type AssistRoute, type InferenceOrigin, sendMessage } from '@/lib/messaging';
 import { getExplainModel, getRewriteModel } from './models';
+import { markNanoUsed } from './status';
 
 export interface AssistResult {
   text: string;
@@ -30,6 +31,7 @@ function assertMasked(text: string): void {
 }
 
 async function recordSource(source: AssistResult['source']) {
+  if (source === InferenceSource.ON_DEVICE) markNanoUsed();
   await sendMessage(
     'bumpLedger',
     source === InferenceSource.IN_CLOUD ? { cloudCalls: 1 } : { onDeviceScans: 1 },
@@ -38,21 +40,27 @@ async function recordSource(source: AssistResult['source']) {
 
 /**
  * Rewrites an already-masked prompt. Default: on-device first, cloud fallback.
- * `preferCloud` flips the order (bigger model; still masked text only).
+ * `cloud_first` flips the order; `cloud_only` never uses Nano (still masked text only).
  */
-export async function safeRewrite(maskedText: string, preferCloud = false): Promise<AssistResult> {
+export async function safeRewrite(
+  maskedText: string,
+  route: AssistRoute = 'device_first',
+): Promise<AssistResult> {
   assertMasked(maskedText);
-  const result = await getRewriteModel(preferCloud).generateContent(maskedText);
+  const result = await getRewriteModel(route).generateContent(maskedText);
   const source = result.response.inferenceSource ?? InferenceSource.IN_CLOUD;
   await recordSource(source);
   return { text: result.response.text().trim(), source };
 }
 
 /** Explains why a data type is sensitive. Only the type label is sent. */
-export async function explainRisk(type: EntityType, preferCloud = false): Promise<AssistResult> {
+export async function explainRisk(
+  type: EntityType,
+  route: AssistRoute = 'device_first',
+): Promise<AssistResult> {
   const prompt = `Kind of data: ${ENTITY_INFO[type].label}`;
   assertMasked(prompt);
-  const result = await getExplainModel(preferCloud).generateContent(prompt);
+  const result = await getExplainModel(route).generateContent(prompt);
   const source = result.response.inferenceSource ?? InferenceSource.IN_CLOUD;
   await recordSource(source);
   return { text: result.response.text().trim(), source };

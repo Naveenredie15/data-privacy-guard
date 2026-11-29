@@ -5,6 +5,7 @@ import {
   getGenerativeModel,
   InferenceMode,
 } from 'firebase/ai';
+import type { AssistRoute } from '@/lib/messaging';
 import { getFirebaseApp } from './firebase';
 import {
   DETECTION_SYSTEM_PROMPT,
@@ -13,6 +14,14 @@ import {
   REWRITE_SYSTEM_PROMPT,
 } from './prompts';
 import { LANGUAGE_OPTIONS } from './status';
+
+const ROUTE_MODE: Record<AssistRoute, InferenceMode> = {
+  device_first: InferenceMode.PREFER_ON_DEVICE,
+  // PREFER_IN_CLOUD still falls back to Nano when offline.
+  cloud_first: InferenceMode.PREFER_IN_CLOUD,
+  // Cloud mode: Nano is never loaded; a cloud error is shown instead.
+  cloud_only: InferenceMode.ONLY_IN_CLOUD,
+};
 
 /** Cloud model for hybrid calls on masked text (Firebase's hybrid default). */
 export const CLOUD_MODEL = 'gemini-3.5-flash-lite';
@@ -68,11 +77,10 @@ export const getCloudDetectionModel = () =>
   );
 
 /** Rewrite and explain only ever see masked text, so the cloud is an allowed fallback. */
-export const getRewriteModel = (preferCloud = false) =>
-  model(preferCloud ? 'rewrite-cloud' : 'rewrite', (ai) =>
+export const getRewriteModel = (route: AssistRoute = 'device_first') =>
+  model(`rewrite:${route}`, (ai) =>
     getGenerativeModel(ai, {
-      // PREFER_IN_CLOUD still falls back to Nano when offline.
-      mode: preferCloud ? InferenceMode.PREFER_IN_CLOUD : InferenceMode.PREFER_ON_DEVICE,
+      mode: ROUTE_MODE[route],
       inCloudParams: { model: CLOUD_MODEL, systemInstruction: REWRITE_SYSTEM_PROMPT },
       onDeviceParams: {
         createOptions: { ...LANGUAGE_OPTIONS, initialPrompts: systemPrompt(REWRITE_SYSTEM_PROMPT) },
@@ -80,10 +88,10 @@ export const getRewriteModel = (preferCloud = false) =>
     }),
   );
 
-export const getExplainModel = (preferCloud = false) =>
-  model(preferCloud ? 'explain-cloud' : 'explain', (ai) =>
+export const getExplainModel = (route: AssistRoute = 'device_first') =>
+  model(`explain:${route}`, (ai) =>
     getGenerativeModel(ai, {
-      mode: preferCloud ? InferenceMode.PREFER_IN_CLOUD : InferenceMode.PREFER_ON_DEVICE,
+      mode: ROUTE_MODE[route],
       inCloudParams: { model: CLOUD_MODEL, systemInstruction: EXPLAIN_SYSTEM_PROMPT },
       onDeviceParams: {
         createOptions: { ...LANGUAGE_OPTIONS, initialPrompts: systemPrompt(EXPLAIN_SYSTEM_PROMPT) },

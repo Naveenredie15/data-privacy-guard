@@ -99,7 +99,7 @@ export function AiSetup() {
 const MODES: { value: AiMode; label: string; help: string }[] = [
   {
     value: 'on_device',
-    label: 'On-device only',
+    label: 'On-device',
     help: 'Most private. Gemini Nano on this device; if it is missing, rules only.',
   },
   {

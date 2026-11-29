@@ -9,7 +9,7 @@ import { chunkText } from './chunk';
 import { isFirebaseConfigured } from './firebase';
 import { getCloudDetectionModel, getDetectionModel } from './models';
 import { AI_ENTITY_TYPES } from './prompts';
-import { errorMessage, readAiStatus } from './status';
+import { errorMessage, markNanoUsed, readAiStatus } from './status';
 
 const responseSchema = z.object({
   items: z
@@ -115,6 +115,7 @@ function detectChunk(chunk: string, where: InferenceOrigin): Promise<AiCandidate
   if (cached) return Promise.resolve(cached);
 
   const call = async () => {
+    if (where === 'on_device') markNanoUsed();
     const model = where === 'on_device' ? getDetectionModel() : getCloudDetectionModel();
     const result = await withTimeout(
       model.generateContent(`Text:\n"""\n${chunk}\n"""`),

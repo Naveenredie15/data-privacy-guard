@@ -43,6 +43,9 @@ export default defineBackground(() => {
 
   onMessage('getModelMemory', async ({ sender }) => {
     if (!fromSelf(sender) || !(await hasOffscreen())) return { loaded: false };
+    // The page also runs cloud calls; it only holds GBs once Nano has been used.
+    const nanoUsed = await sendMessage('offscreenNanoUsed').catch(() => false);
+    if (!nanoUsed) return { loaded: false };
     const { offscreenLastUse } = (await browser.storage.session.get('offscreenLastUse')) as {
       offscreenLastUse?: number;
     };
@@ -55,11 +58,10 @@ export default defineBackground(() => {
 
   onMessage('explainRisk', async ({ data, sender }) => {
     if (!fromSelf(sender)) return { ok: false, reason: 'unknown sender' };
-    // Cloud mode: never load Nano, so explain goes to the cloud first too.
+    // Cloud mode: never load Nano, so explain runs in the cloud only (no fallback).
     const { aiMode } = await settingsItem.getValue();
-    return callOffscreen(() =>
-      sendMessage('offscreenExplain', { type: data.type, preferCloud: aiMode === 'cloud' }),
-    );
+    const route = aiMode === 'cloud' ? 'cloud_only' : 'device_first';
+    return callOffscreen(() => sendMessage('offscreenExplain', { type: data.type, route }));
   });
 
   onMessage('recordLedger', ({ data, sender }) => {
@@ -84,7 +86,11 @@ export default defineBackground(() => {
 
   // Tier 2: keep runtime content-script registration in sync with settings + permissions.
   void syncTier2();
-  settingsItem.watch(() => void syncTier2());
+  settingsItem.watch((next, prev) => {
+    void syncTier2();
+    // Switched to cloud mode: free Gemini Nano right away instead of waiting for the idle timer.
+    if (next.aiMode === 'cloud' && prev?.aiMode !== 'cloud') void unloadNanoIfUsed();
+  });
   browser.permissions.onRemoved.addListener(() => void syncTier2());
 });
 
@@ -157,6 +163,13 @@ async function checkOffscreenIdle() {
   ) {
     await closeOffscreen();
   }
+}
+
+/** Closes the offscreen page only if it used Nano, so in-flight cloud checks aren't cut off. */
+async function unloadNanoIfUsed() {
+  if (!(await hasOffscreen())) return;
+  const nanoUsed = await sendMessage('offscreenNanoUsed').catch(() => false);
+  if (nanoUsed) await closeOffscreen();
 }
 
 async function closeOffscreen() {

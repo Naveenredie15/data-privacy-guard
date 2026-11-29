@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { type ModelMemory as Memory, sendMessage } from '@/lib/messaging';
+import { settingsItem } from '@/lib/storage';
+import { useStorageItem } from '../hooks';
 
 const POLL_MS = 5000;
 
@@ -12,6 +14,7 @@ function ago(ms: number): string {
 export function ModelMemory() {
   const [memory, setMemory] = useState<Memory | null>(null);
   const [now, setNow] = useState(Date.now());
+  const cloudMode = useStorageItem(settingsItem).aiMode === 'cloud';
 
   const refresh = useCallback(async () => {
     setMemory(await sendMessage('getModelMemory').catch(() => ({ loaded: false })));
@@ -29,7 +32,8 @@ export function ModelMemory() {
     void refresh();
   };
 
-  if (!memory) return null;
+  // Cloud mode never uses Nano, so there is nothing to show.
+  if (!memory || cloudMode) return null;
   return (
     <div className="mt-3 rounded-lg border border-slate-200 p-2 text-xs">
       <div className="flex items-center justify-between gap-2">

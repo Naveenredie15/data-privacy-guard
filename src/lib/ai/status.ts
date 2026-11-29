@@ -39,6 +39,18 @@ export async function readAiStatus(): Promise<AiStatus> {
   }
 }
 
+let nanoUsed = false;
+
+/** Records that this page started a Gemini Nano session (it now holds memory). */
+export function markNanoUsed(): void {
+  nanoUsed = true;
+}
+
+/** True once this page has used Gemini Nano. Resets when the page closes. */
+export function wasNanoUsed(): boolean {
+  return nanoUsed;
+}
+
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }

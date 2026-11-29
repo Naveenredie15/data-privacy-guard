@@ -6,6 +6,12 @@ import type { AiMode, PrivacyEventAction } from './storage';
 /** Where a model call ran. Mirrors Firebase's `InferenceSource` values. */
 export type InferenceOrigin = 'on_device' | 'in_cloud';
 
+/**
+ * Where rewrite/explain may run. `cloud_only` never touches Nano (cloud mode);
+ * if the cloud fails, the call fails instead of falling back.
+ */
+export type AssistRoute = 'device_first' | 'cloud_first' | 'cloud_only';
+
 export type AiAvailability = 'available' | 'downloadable' | 'downloading' | 'unavailable';
 
 export type AiStatus =
@@ -15,7 +21,7 @@ export type AiStatus =
   | { state: 'unavailable'; reason: string }
   | { state: 'not-configured' };
 
-/** Whether the on-device model is currently held in memory (offscreen document open). */
+/** Whether Gemini Nano has been used in the open offscreen document (so it may hold memory). */
 export interface ModelMemory {
   loaded: boolean;
   /** Epoch ms of the last AI check, if loaded. */
@@ -58,7 +64,9 @@ interface ProtocolMap {
   setFindingCount(data: { count: number }): void;
   /** Content script → background → offscreen: explain why a type is sensitive (type only). */
   explainRisk(data: { type: EntityType }): ExplainResult;
-  offscreenExplain(data: { type: EntityType; preferCloud: boolean }): ExplainResult;
+  offscreenExplain(data: { type: EntityType; route: AssistRoute }): ExplainResult;
+  /** Background → offscreen: has this document used Gemini Nano yet? */
+  offscreenNanoUsed(): boolean;
 }
 
 export type LedgerCounter = 'onDeviceScans' | 'cloudScans' | 'cloudCalls' | 'cloudCallsBlocked';

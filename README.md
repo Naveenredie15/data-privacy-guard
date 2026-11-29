@@ -47,11 +47,11 @@ Rules miss numbers with no fixed format (an account number with a space in the m
 
 | Task | Sees | Firebase mode | Cloud fallback |
 |---|---|---|---|
-| Context detection — On-device only (default) | Text with rule values replaced (on-device) | `ONLY_ON_DEVICE` | **Never** — if Nano is missing, it fails closed to rules only |
+| Context detection — On-device (default) | Text with rule values replaced (on-device) | `ONLY_ON_DEVICE` | **Never** — if Nano is missing, it fails closed to rules only |
 | Context detection — Hybrid | Nano: same. Cloud: **decoy** only | Nano if ready, else `ONLY_IN_CLOUD` | Yes, when Nano is missing or errors |
 | Context detection — Cloud | **Decoy** only | `ONLY_IN_CLOUD` | Always cloud; Nano is never loaded (saves memory) |
-| Safe rewrite | Masked text | `PREFER_ON_DEVICE` | Yes — after a rules check confirms no raw values remain |
-| Explain risk | Data type name only | `PREFER_ON_DEVICE` | Yes |
+| Safe rewrite | Masked text | `PREFER_ON_DEVICE`; "Cloud first" → `PREFER_IN_CLOUD`; Cloud mode → `ONLY_IN_CLOUD` | Yes — after a rules check confirms no raw values remain. Cloud mode never falls back to Nano |
+| Explain risk | Data type name only | `PREFER_ON_DEVICE`; Cloud mode → `ONLY_IN_CLOUD` | Yes. Cloud mode never falls back to Nano |
 
 Every response's `inferenceSource` is recorded in the side panel's privacy ledger (counts only).
 

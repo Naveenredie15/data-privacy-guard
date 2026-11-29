@@ -44,7 +44,9 @@ export function SafeRewrite() {
         note: ai.ok ? undefined : 'AI check is off, so only rules were used.',
       });
       // 3. Only the masked text may go to the hybrid model.
-      const res = await safeRewrite(masked, preferCloud || aiMode === 'cloud');
+      const route =
+        aiMode === 'cloud' ? 'cloud_only' : preferCloud ? 'cloud_first' : 'device_first';
+      const res = await safeRewrite(masked, route);
       setResult({
         masked,
         rewrite: res.text,
@@ -71,7 +73,10 @@ export function SafeRewrite() {
         className="mt-2 w-full resize-y rounded-lg border border-slate-300 p-2 text-sm focus:border-slate-500 focus:outline-none"
         placeholder="My PAN is ABCPE1234F, please draft a letter to my bank…"
       />
-      <fieldset className="mt-2 flex gap-4 text-xs text-slate-700">
+      <fieldset
+        disabled={aiMode === 'cloud'}
+        className="mt-2 flex gap-4 text-xs text-slate-700 disabled:opacity-50"
+      >
         <legend className="sr-only">Where to run the rewrite</legend>
         <label className="flex items-center gap-1">
           <input type="radio" checked={!preferCloud} onChange={() => setPreferCloud(false)} />
@@ -82,6 +87,11 @@ export function SafeRewrite() {
           Cloud first (Gemini Flash-Lite)
         </label>
       </fieldset>
+      {aiMode === 'cloud' && (
+        <p className="mt-1 text-xs text-slate-500">
+          Cloud mode: the rewrite runs in the cloud only.
+        </p>
+      )}
       <button
         type="button"
         disabled={busy || text.trim() === ''}
