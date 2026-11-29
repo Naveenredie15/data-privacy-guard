@@ -65,6 +65,19 @@ describe('verifyAiCandidates', () => {
     expect(out[0]?.source).toBe('on_device_ai');
   });
 
+  it('turns a digit code labelled as name/address into ID_NUMBER', () => {
+    const t = 'other pan is 2345678910 at 12 MG Road';
+    const out = verifyAiCandidates(
+      t,
+      [
+        { type: 'ADDRESS', text: '2345678910' },
+        { type: 'ADDRESS', text: '12 MG Road' },
+      ],
+      [],
+    );
+    expect(out.map((f) => f.type)).toEqual(['ID_NUMBER', 'ADDRESS']);
+  });
+
   it('drops hallucinated items and unknown types', () => {
     const out = verifyAiCandidates(
       text,

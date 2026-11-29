@@ -33,6 +33,7 @@ export const ENTITY_TYPES = [
   'SALARY',
   'MEDICAL',
   'CONFIDENTIAL',
+  'ID_NUMBER',
 ] as const;
 export type EntityType = (typeof ENTITY_TYPES)[number];
 
@@ -80,6 +81,7 @@ export const ENTITY_INFO: Record<EntityType, EntityInfo> = {
   SALARY: { label: 'Salary or income', group: 'context' },
   MEDICAL: { label: 'Medical detail', group: 'context' },
   CONFIDENTIAL: { label: 'Confidential detail', group: 'context' },
+  ID_NUMBER: { label: 'ID or account number', group: 'context' },
 };
 
 export const GROUP_LABELS: Record<DetectorGroup, string> = {

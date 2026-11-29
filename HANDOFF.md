@@ -13,12 +13,14 @@ Updated Nov 29, 2026, ~2:30pm IST. **Deadline: Nov 30, 2026, 2:00pm PST = Dec 1,
 | Gemini Developer API (AI Logic) | **Enabled.** Leave "Agent Platform Gemini API" (Vertex, paid) off |
 | App Check debug token | **Registered** in console; value in `.env.local`. Enforcement off |
 | Extension loaded in Chrome from `dist/chrome-mv3` | **Done** |
-| Gemini Nano download | **In progress** at last check: `nano_v3_gpu_component` 2.6/4.0 GB, device class High (`chrome://on-device-internals`) |
+| Gemini Nano | **Installed and working** — on-device detection confirmed on chatgpt.com (Nov 29) |
 | Model memory lifecycle | **New, not tried in a real browser.** Unloads 60–90 s after no protected site is the active tab, or after 5 min without checks (`chrome.alarms`). Side panel shows "Model in memory" + **Free memory now** |
-| Side panel, Nano detection, Safe rewrite, Explain risk | Written, **never run against real Nano / cloud** |
+| Nano detection | **Works** on real Nano |
+| Explain risk, Mask+restore live, Safe rewrite (cloud), auto-unload | **All work** on chatgpt.com (checks 1–6 passed, Nov 29) |
+| Fixes after live test | Lowercase PAN/GSTIN; new AI type `ID_NUMBER` (+ codes with digits labelled name/address are relabelled); badge groups repeats of one value (×N). **Not yet re-checked in Chrome** |
 | Tier 2 sites | Written, **not tested** |
 | Images | Not started (deferred) |
-| Git | Public repo https://github.com/Naveenredie15/data-privacy-guard. **3 local commits not pushed** (`dist/` rename, auto-unload, memory status) |
+| Git | Public repo https://github.com/Naveenredie15/data-privacy-guard. All pushed, CI green |
 
 ## Run it
 
@@ -44,10 +46,10 @@ Load: `chrome://extensions` → Developer mode → Load unpacked → `dist/chrom
 - [x] AI Logic → Gemini Developer API enabled.
 - [x] Debug token registered under App Check → Apps → Data Privacy Guard extension.
 - [x] Extension loaded.
-- [ ] Push the 3 local commits: `git push` (CI should stay green).
-- [ ] Wait for Nano: `chrome://on-device-internals` → `nano_v3_gpu_component` State = Installed.
-- [ ] `p build`, reload the extension, open side panel → status "Ready — on-device".
-- [ ] Verify on https://chatgpt.com, in order (don't press Enter until step 4):
+- [x] Pushed; CI green.
+- [x] Nano installed; on-device AI check works.
+- [x] `p build`, reload the extension, open side panel → status "Ready — on-device".
+- [x] Verify on https://chatgpt.com, in order (don't press Enter until step 4):
 
 | # | Do | Expected | Proves |
 |---|---|---|---|

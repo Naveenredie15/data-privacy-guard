@@ -55,6 +55,11 @@ export const SAMPLES: Sample[] = [
     expected: [{ type: 'PAN', value: 'ABCPE1234F' }],
   },
   {
+    name: 'pan in lowercase',
+    text: 'and pan is abcpk1234q ok',
+    expected: [{ type: 'PAN', value: 'abcpk1234q' }],
+  },
+  {
     name: 'gstin wins over pan',
     text: 'GSTIN 27ABCPE1234F1Z5',
     expected: [{ type: 'GSTIN', value: '27ABCPE1234F1Z5' }],

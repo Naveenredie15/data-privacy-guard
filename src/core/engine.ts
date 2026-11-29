@@ -3,6 +3,7 @@ import {
   DETECTOR_GROUPS,
   type DetectorGroup,
   ENTITY_INFO,
+  type EntityType,
   type Finding,
   isEntityType,
 } from './types';
@@ -88,7 +89,8 @@ export function verifyAiCandidates(
   const out: Finding[] = [];
   for (const c of candidates) {
     if (!isEntityType(c.type)) continue;
-    const { group, label } = ENTITY_INFO[c.type];
+    const type = fixAiType(c.type, c.text.trim());
+    const { group, label } = ENTITY_INFO[type];
     if (!groups.has(group)) continue;
     const needle = c.text.trim();
     if (needle.length < 2 || needle.length > 300 || PLACEHOLDER_ONLY.test(needle)) continue;
@@ -99,7 +101,7 @@ export function verifyAiCandidates(
       if (start === -1) break;
       from = start + needle.length;
       const finding: Finding = {
-        type: c.type,
+        type,
         group,
         start,
         end: start + needle.length,
@@ -113,6 +115,16 @@ export function verifyAiCandidates(
     }
   }
   return out.sort((a, b) => a.start - b.start);
+}
+
+/**
+ * Nano has to pick one of a few types, so it sometimes calls an ID code a
+ * "name" or "address". A single token with digits is never a name or address.
+ */
+function fixAiType(type: EntityType, text: string): EntityType {
+  if ((type === 'PERSON_NAME' || type === 'ADDRESS') && !/\s/.test(text) && /\d/.test(text))
+    return 'ID_NUMBER';
+  return type;
 }
 
 /** Model reasons are shown in the UI; make sure they never echo the value. */

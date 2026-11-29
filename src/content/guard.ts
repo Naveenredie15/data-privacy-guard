@@ -59,7 +59,7 @@ export class ComposerGuard {
     this.#groups = opts.groups;
     this.#badge = new Badge({
       maskAll: () => this.#mask(this.#visible()),
-      maskOne: (f) => this.#mask([f]),
+      maskOne: (fs) => this.#mask(fs),
       ignoreOne: (f) => {
         this.#ignored.add(f.value);
         this.#render();

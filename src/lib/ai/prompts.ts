@@ -8,6 +8,7 @@ export const AI_ENTITY_TYPES = [
   'SALARY',
   'MEDICAL',
   'CONFIDENTIAL',
+  'ID_NUMBER',
 ] as const satisfies readonly EntityType[];
 
 export const DETECTION_SYSTEM_PROMPT = `You find personal or confidential details in text a user is about to send to an AI chatbot.
@@ -20,6 +21,7 @@ Types:
 - SALARY: a specific salary, income, CTC, or personal bank balance.
 - MEDICAL: a diagnosis, condition, medication, or test result about a specific person.
 - CONFIDENTIAL: internal company details such as client names under NDA, unreleased product names, internal revenue, deal terms.
+- ID_NUMBER: any ID, account, policy, or reference number (Aadhaar, PAN, passport, employee ID, etc.). Never label a number or code as PERSON_NAME or ADDRESS.
 
 Ignore placeholders like [PAN_1]. Ignore generic words. If nothing is sensitive, return an empty list.
 For "reason", write a few words explaining why, without repeating the item.`;

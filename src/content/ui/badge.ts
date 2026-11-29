@@ -13,7 +13,8 @@ export interface BadgeState {
 
 export interface BadgeActions {
   maskAll(): void;
-  maskOne(finding: Finding): void;
+  /** All occurrences of one value. */
+  maskOne(findings: Finding[]): void;
   ignoreOne(finding: Finding): void;
   ignoreAll(): void;
   explain(type: EntityType): void;
@@ -110,8 +111,9 @@ export class Badge {
     const pill = el('button', { class: `pill${onlyAi ? ' ai' : ''}`, type: 'button' });
     pill.setAttribute('aria-expanded', String(this.#open));
     pill.innerHTML = SHIELD_ICON;
+    const groups = groupByValue(findings);
     pill.append(
-      text(findings.length === 1 ? '1 sensitive item' : `${findings.length} sensitive items`),
+      text(groups.length === 1 ? '1 sensitive item' : `${groups.length} sensitive items`),
     );
     pill.addEventListener('click', () => this.#setOpen(!this.#open));
     this.#root.append(pill);
@@ -124,7 +126,7 @@ export class Badge {
     });
 
     const head = el('div', { class: 'head' });
-    head.append(el('h2', {}, `Sensitive items (${findings.length})`));
+    head.append(el('h2', {}, `Sensitive items (${groups.length})`));
     const status = el(
       'span',
       { class: `status${aiCheck === 'on' ? ' on' : ''}` },
@@ -139,7 +141,7 @@ export class Badge {
     panel.append(head);
 
     const list = el('ul', { class: 'list' });
-    for (const f of findings) list.append(this.#renderItem(f));
+    for (const g of groups) list.append(this.#renderItem(g));
     panel.append(list);
 
     if (note) {
@@ -165,19 +167,24 @@ export class Badge {
     this.#root.append(panel);
   }
 
-  #renderItem(f: Finding): HTMLLIElement {
+  #renderItem([f, ...rest]: [Finding, ...Finding[]]): HTMLLIElement {
+    const all = [f, ...rest];
     const li = el('li', { class: 'item' });
     const label = el('div', { class: 'label' }, ENTITY_INFO[f.type].label);
     label.append(el('span', { class: `chip ${f.source}` }, SOURCE_LABEL[f.source]));
     const meta = el('div', { class: 'meta' });
-    meta.append(el('span', { class: 'preview' }, previewValue(f.value)), text(` · ${f.reason} `));
+    const count = all.length > 1 ? ` ×${all.length}` : '';
+    meta.append(
+      el('span', { class: 'preview' }, previewValue(f.value)),
+      text(`${count} · ${f.reason} `),
+    );
     const why = el('button', { class: 'link', type: 'button' }, 'Why risky?');
     why.addEventListener('click', () => this.#actions.explain(f.type));
     meta.append(why);
 
     const actions = el('div', { class: 'actions' });
     const mask = el('button', { class: 'btn', type: 'button' }, 'Mask');
-    mask.addEventListener('click', () => this.#actions.maskOne(f));
+    mask.addEventListener('click', () => this.#actions.maskOne(all));
     const ignore = el('button', { class: 'btn', type: 'button' }, 'Ignore');
     ignore.addEventListener('click', () => this.#actions.ignoreOne(f));
     actions.append(mask, ignore);
@@ -198,3 +205,14 @@ function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 const text = (s: string) => document.createTextNode(s);
+
+/** One row per distinct value; the first occurrence decides type and source. */
+function groupByValue(findings: readonly Finding[]): [Finding, ...Finding[]][] {
+  const byValue = new Map<string, [Finding, ...Finding[]]>();
+  for (const f of findings) {
+    const g = byValue.get(f.value);
+    if (g) g.push(f);
+    else byValue.set(f.value, [f]);
+  }
+  return [...byValue.values()];
+}

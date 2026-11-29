@@ -9,7 +9,8 @@ export const indianIdDetectors: RuleDetector[] = [
     id: 'indian_id.gstin',
     type: 'GSTIN',
     group,
-    pattern: /\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b/g,
+    // Case-insensitive: people often type IDs in lowercase.
+    pattern: /\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b/gi,
     reason: 'Matches the 15-character GSTIN format',
   },
   {
@@ -17,7 +18,7 @@ export const indianIdDetectors: RuleDetector[] = [
     type: 'PAN',
     group,
     // 4th char is the holder type (P = person, C = company, ...).
-    pattern: /\b[A-Z]{3}[PCHFATBLJG][A-Z]\d{4}[A-Z]\b/g,
+    pattern: /\b[A-Z]{3}[PCHFATBLJG][A-Z]\d{4}[A-Z]\b/gi,
     reason: 'Matches the PAN format (5 letters, 4 digits, 1 letter)',
   },
   {
