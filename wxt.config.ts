@@ -15,7 +15,7 @@ export default defineConfig({
     description:
       'Warns before you share IDs, financial details or secrets with AI chats. Detects on your device and masks in one click.',
     minimum_chrome_version: '139',
-    permissions: ['storage', 'sidePanel', 'offscreen', 'scripting'],
+    permissions: ['storage', 'sidePanel', 'offscreen', 'scripting', 'alarms'],
     // Tier 1 sites are granted at install. Everything else is opt-in, per site.
     host_permissions: TIER1_MATCHES,
     optional_host_permissions: ['https://*/*', 'http://*/*'],

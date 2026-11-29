@@ -1,11 +1,15 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import { type AiDetectResult, type LedgerUpdate, onMessage, sendMessage } from '@/lib/messaging';
-import { TIER1_MATCHES } from '@/lib/sites';
+import { findTier1Site, hostnameOfPattern, TIER1_MATCHES } from '@/lib/sites';
 import { eventsItem, ledgerItem, MAX_EVENTS, type PrivacyEvent, settingsItem } from '@/lib/storage';
 
 const OFFSCREEN_PATH = '/offscreen.html';
+/** Close the model when no protected site is in an active tab for this long. */
+const OFFSCREEN_AWAY_MS = 60_000;
+/** Close the model when a protected site is open but no AI check has run for this long. */
 const OFFSCREEN_IDLE_MS = 5 * 60_000;
+const OFFSCREEN_ALARM = 'offscreen-idle';
 const TIER2_SCRIPT_ID = 'dpg-tier2';
 const CONTENT_SCRIPT_FILE = 'content-scripts/content.js';
 
@@ -47,6 +51,11 @@ export default defineBackground(() => {
     void browser.action.setBadgeBackgroundColor({ tabId, color: '#e11d48' });
   });
 
+  // The service worker can be killed after ~30 s idle, so idle checks use alarms, not timers.
+  browser.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === OFFSCREEN_ALARM) void checkOffscreenIdle();
+  });
+
   // Tier 2: keep runtime content-script registration in sync with settings + permissions.
   void syncTier2();
   settingsItem.watch(() => void syncTier2());
@@ -56,15 +65,17 @@ export default defineBackground(() => {
 // --- offscreen document lifecycle ----------------------------------------
 
 let creating: Promise<void> | null = null;
-let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
-async function ensureOffscreen(): Promise<void> {
-  const url = browser.runtime.getURL(OFFSCREEN_PATH);
+async function hasOffscreen(): Promise<boolean> {
   const existing = await browser.runtime.getContexts({
     contextTypes: ['OFFSCREEN_DOCUMENT'],
-    documentUrls: [url],
+    documentUrls: [browser.runtime.getURL(OFFSCREEN_PATH)],
   });
-  if (existing.length > 0) return;
+  return existing.length > 0;
+}
+
+async function ensureOffscreen(): Promise<void> {
+  if (await hasOffscreen()) return;
   creating ??= browser.offscreen
     .createDocument({
       url: OFFSCREEN_PATH,
@@ -76,18 +87,56 @@ async function ensureOffscreen(): Promise<void> {
       creating = null;
     });
   await creating;
+  // Checks every 30 s (Chrome's minimum), so the model closes 60–90 s after the user leaves.
+  await browser.alarms.create(OFFSCREEN_ALARM, { periodInMinutes: 0.5 });
 }
 
-function touchOffscreen() {
-  clearTimeout(idleTimer);
-  idleTimer = setTimeout(() => {
-    void browser.offscreen.closeDocument().catch(() => undefined);
-  }, OFFSCREEN_IDLE_MS);
+/** Timestamps live in session storage so they survive service-worker restarts. */
+async function touchOffscreen() {
+  const now = Date.now();
+  await browser.storage.session.set({ offscreenLastUse: now, offscreenLastOnSite: now });
+}
+
+/** True if any window's active tab is a Tier 1 site or an enabled Tier 2 site. */
+async function protectedSiteActive(): Promise<boolean> {
+  const { tier2Sites } = await settingsItem.getValue();
+  const tier2Hosts = new Set(tier2Sites.map(hostnameOfPattern));
+  const tabs = await browser.tabs.query({ active: true });
+  return tabs.some((tab) => {
+    // `url` is only visible for sites we have host permission for, i.e. protected ones.
+    if (!tab.url) return false;
+    try {
+      const { hostname } = new URL(tab.url);
+      return findTier1Site(hostname) !== undefined || tier2Hosts.has(hostname);
+    } catch {
+      return false;
+    }
+  });
+}
+
+async function checkOffscreenIdle() {
+  if (!(await hasOffscreen())) {
+    await browser.alarms.clear(OFFSCREEN_ALARM);
+    return;
+  }
+  const now = Date.now();
+  if (await protectedSiteActive()) await browser.storage.session.set({ offscreenLastOnSite: now });
+  const { offscreenLastUse = now, offscreenLastOnSite = now } = (await browser.storage.session.get([
+    'offscreenLastUse',
+    'offscreenLastOnSite',
+  ])) as { offscreenLastUse?: number; offscreenLastOnSite?: number };
+  if (
+    now - offscreenLastOnSite >= OFFSCREEN_AWAY_MS ||
+    now - offscreenLastUse >= OFFSCREEN_IDLE_MS
+  ) {
+    await browser.offscreen.closeDocument().catch(() => undefined);
+    await browser.alarms.clear(OFFSCREEN_ALARM);
+  }
 }
 
 async function callOffscreen<T>(call: () => Promise<T>): Promise<T> {
+  await touchOffscreen();
   await ensureOffscreen();
-  touchOffscreen();
   try {
     return await call();
   } catch (error) {
