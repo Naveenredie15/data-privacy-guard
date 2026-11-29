@@ -82,7 +82,7 @@ The side panel shows this live: CPU and memory bars with the cut-off line, "Next
 
 ## How we built it
 
-WXT (MV3) + TypeScript (strict), React 19 + Tailwind 4 side panel, a plain-DOM badge in a shadow root (content script ~48 KB), Zod for validating model output (model output is untrusted: every item must appear verbatim in the text), and the CSS Custom Highlight API for underlines, which never touches the chat site's DOM, so React/ProseMirror editors keep working. Gemini Nano runs in an offscreen document, because the Prompt API isn't exposed to service workers. Quality: Biome, 135 unit tests (Vitest), 7 end-to-end tests (Playwright) that load the built extension, and CI on every push. Built with Claude Code during the submission period.
+WXT (MV3) + TypeScript (strict), React 19 + Tailwind 4 side panel, a plain-DOM badge in a shadow root (content script ~48 KB), Zod for validating model output (model output is untrusted: every item must appear verbatim in the text), and the CSS Custom Highlight API for underlines, which never touches the chat site's DOM, so React/ProseMirror editors keep working. Gemini Nano runs in an offscreen document, because the Prompt API isn't exposed to service workers. Quality: Biome, 140 unit tests (Vitest), 7 end-to-end tests (Playwright) that load the built extension, and CI on every push. Built with Claude Code during the submission period.
 
 ## Challenges
 
@@ -97,6 +97,10 @@ Scanning images and PDFs, Hindi and other Indian languages, letter-only secrets 
 
 ## Try it
 
-1. Download the release zip (or `pnpm install && pnpm build`), then `chrome://extensions` → Developer mode → Load unpacked → `dist/chrome-mv3`.
-2. The practice chat opens. Click **Tax help** → badge → **Mask all** → **Send**.
-3. Rules and the practice chat work with no setup. For the AI check, see README → Setup (Firebase config + Gemini Nano flag).
+1. Download `data-privacy-guard-0.1.0-chrome.zip` from the [v0.1.0 release](https://github.com/Naveenredie15/data-privacy-guard/releases/tag/v0.1.0) and unzip it.
+2. Open `chrome://extensions` → turn on **Developer mode** → **Load unpacked** → pick the unzipped folder. Chrome desktop 139+.
+3. The Try-it page opens by itself (no chatbot account needed). Click **Tax help** → badge → **Mask all** → **Send**: the reply shows the real values, while the "AI" only got `[PAN_1]`.
+4. Try **Bank + health**: the AI check (Hybrid mode by default) finds items the rules can't, like "ATM PIN". After a cloud check, open **What the cloud saw** in the badge to see the decoy.
+5. The release build works out of the box: cloud checks are enabled for judging. Gemini Nano is optional (22 GB free disk, GPU > 4 GB VRAM or 16 GB RAM); without it, Hybrid uses the cloud decoy check and rules always run.
+
+All sample data is fake.
