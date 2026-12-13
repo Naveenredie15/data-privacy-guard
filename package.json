@@ -26,7 +26,7 @@
   "dependencies": {
     "@webext-core/messaging": "4.0.2",
     "@wxt-dev/storage": "1.4.0",
-    "firebase": "13.4.0",
+    "firebase": "13.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"
